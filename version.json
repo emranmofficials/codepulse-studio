@@ -1,0 +1,18 @@
+{
+  "version_code": 1,
+  "version_name": "1.0.0",
+  "min_supported_version_code": 1,
+  "changelog": [
+    "Initial release of CodePulse Studio with Autonomous Multi-Provider Coding Agent (Build, Plan, Supervised modes)",
+    "AntiGem UI/UX design system with Drawer-first navigation and 5 built-in themes (Graphite, Discord Dark, Amber Night, Obsidian, Porcelain)",
+    "121+ AI Providers + Custom Provider Builder with Android Keystore Vault & MCP Server support",
+    "Multi-Project File IDE, syntax-highlighted Code Editor, Unified Diff Viewer, Live WebView Preview with JS Console, and 17-command Workspace Shell",
+    "In-app OTA self-updater powered by version.json and GitHub Releases"
+  ],
+  "is_critical": false,
+  "beta": {
+    "version_code": 1,
+    "version_name": "1.0.0",
+    "changelog": []
+  }
+}

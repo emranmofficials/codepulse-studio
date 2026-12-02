@@ -4,7 +4,9 @@ import 'package:local_auth/local_auth.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
 import '../providers/app_providers.dart';
+import '../services/app_update_service.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/app_update_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -16,6 +18,46 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _instructionsCtrl = TextEditingController();
   bool _initializedCtrl = false;
+  bool _checkingUpdates = false;
+  InstalledAppVersion? _installedVersion;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() async {
+      final v = await ref.read(appUpdateServiceProvider).getInstalledVersion();
+      if (mounted) setState(() => _installedVersion = v);
+    });
+  }
+
+  Future<void> _checkNow({bool? betaOverride}) async {
+    if (_checkingUpdates) return;
+    setState(() => _checkingUpdates = true);
+    try {
+      final beta = betaOverride ?? ref.read(appSettingsProvider).betaUpdates;
+      final info = await ref.read(appUpdateServiceProvider).checkForUpdates(
+            betaEnabled: beta,
+          );
+      await ref.read(appSettingsProvider.notifier).markUpdateCheckedNow();
+      if (!mounted) return;
+      if (info != null) {
+        await AppUpdateDialog.show(context, info);
+      } else {
+        final v = _installedVersion?.versionName ?? '1.0.0';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('CodePulse Studio is up to date (v$v).')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Update check failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _checkingUpdates = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -287,6 +329,121 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     subtitle: const Text(
                       'API keys & MCP tokens are encrypted locally via Android Keystore.',
                     ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            Text('App Updates (OTA)', style: textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: Icon(
+                      Icons.system_update_rounded,
+                      color: scheme.primary,
+                    ),
+                    title: Text(
+                      'Version v${_installedVersion?.versionName ?? '1.0.0'} '
+                      '(Build ${_installedVersion?.versionCode ?? 1})',
+                    ),
+                    subtitle: const Text('Checks GitHub Releases via version.json'),
+                    trailing: FilledButton.tonal(
+                      onPressed: _checkingUpdates ? null : () => _checkNow(),
+                      child: _checkingUpdates
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Check Now'),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    title: const Text('Auto-Check on Launch'),
+                    subtitle: const Text(
+                      'Notify automatically when a new release is published',
+                    ),
+                    value: settings.autoCheckUpdates,
+                    onChanged: (v) => ref
+                        .read(appSettingsProvider.notifier)
+                        .setAutoCheckUpdates(v),
+                  ),
+                  if (settings.autoCheckUpdates) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Row(
+                        children: [
+                          Text(
+                            'Check every:',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Wrap(
+                              spacing: 6,
+                              children: [
+                                for (final h in const [6, 12, 24, 168])
+                                  ChoiceChip(
+                                    label: Text(h == 168 ? '7d' : '${h}h'),
+                                    selected:
+                                        settings.updateCheckIntervalHours == h,
+                                    onSelected: (_) => ref
+                                        .read(appSettingsProvider.notifier)
+                                        .setUpdateCheckIntervalHours(h),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    title: const Text('Get Beta Updates'),
+                    subtitle: const Text(
+                      'Receive pre-release builds until the next stable release',
+                    ),
+                    value: settings.betaUpdates,
+                    onChanged: (v) async {
+                      if (!v) {
+                        await ref
+                            .read(appSettingsProvider.notifier)
+                            .setBetaUpdates(false);
+                        return;
+                      }
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Enable Beta Updates?'),
+                          content: const Text(
+                            'Beta builds contain early features and may be less stable. You can switch back anytime.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              child: const Text('Turn On'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        await ref
+                            .read(appSettingsProvider.notifier)
+                            .setBetaUpdates(true);
+                        await _checkNow(betaOverride: true);
+                      }
+                    },
                   ),
                 ],
               ),

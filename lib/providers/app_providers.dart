@@ -11,6 +11,7 @@ import '../models/agent_models.dart';
 import '../models/project_models.dart';
 import '../models/provider_models.dart';
 import '../services/agent_runtime.dart';
+import '../services/app_update_service.dart';
 import '../services/context_builder.dart';
 import '../services/llm_client.dart';
 import '../services/mcp_client.dart';
@@ -34,6 +35,9 @@ final contextBuilderProvider = Provider<ContextBuilder>(
 );
 final llmClientProvider = Provider<LlmClient>((ref) => LlmClient());
 final mcpClientProvider = Provider<McpClient>((ref) => McpClient());
+final appUpdateServiceProvider = Provider<AppUpdateService>(
+  (ref) => AppUpdateService(),
+);
 final agentRuntimeProvider = Provider<AgentRuntime>(
   (ref) => AgentRuntime(
     fs: ref.watch(sandboxedFsProvider),
@@ -56,6 +60,10 @@ class AppSettingsState {
     this.themeMode = ThemeMode.dark,
     this.darkThemeId = 'graphite',
     this.lightThemeId = 'porcelain',
+    this.autoCheckUpdates = true,
+    this.betaUpdates = false,
+    this.updateCheckIntervalHours = 12,
+    this.lastUpdateCheckMs = 0,
   });
 
   final double compactionThreshold;
@@ -66,6 +74,10 @@ class AppSettingsState {
   final ThemeMode themeMode;
   final String darkThemeId;
   final String lightThemeId;
+  final bool autoCheckUpdates;
+  final bool betaUpdates;
+  final int updateCheckIntervalHours;
+  final int lastUpdateCheckMs;
 
   AppSettingsState copyWith({
     double? compactionThreshold,
@@ -76,6 +88,10 @@ class AppSettingsState {
     ThemeMode? themeMode,
     String? darkThemeId,
     String? lightThemeId,
+    bool? autoCheckUpdates,
+    bool? betaUpdates,
+    int? updateCheckIntervalHours,
+    int? lastUpdateCheckMs,
   }) {
     return AppSettingsState(
       compactionThreshold: compactionThreshold ?? this.compactionThreshold,
@@ -86,6 +102,11 @@ class AppSettingsState {
       themeMode: themeMode ?? this.themeMode,
       darkThemeId: darkThemeId ?? this.darkThemeId,
       lightThemeId: lightThemeId ?? this.lightThemeId,
+      autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
+      betaUpdates: betaUpdates ?? this.betaUpdates,
+      updateCheckIntervalHours:
+          updateCheckIntervalHours ?? this.updateCheckIntervalHours,
+      lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
     );
   }
 }
@@ -114,7 +135,36 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       themeMode: themeMode,
       darkThemeId: prefs.getString('cp_dark_theme') ?? 'graphite',
       lightThemeId: prefs.getString('cp_light_theme') ?? 'porcelain',
+      autoCheckUpdates: prefs.getBool('cp_auto_check_updates') ?? true,
+      betaUpdates: prefs.getBool('cp_beta_updates') ?? false,
+      updateCheckIntervalHours: prefs.getInt('cp_update_interval_h') ?? 12,
+      lastUpdateCheckMs: prefs.getInt('cp_last_update_check_ms') ?? 0,
     );
+  }
+
+  Future<void> setAutoCheckUpdates(bool val) async {
+    state = state.copyWith(autoCheckUpdates: val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cp_auto_check_updates', val);
+  }
+
+  Future<void> setBetaUpdates(bool val) async {
+    state = state.copyWith(betaUpdates: val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cp_beta_updates', val);
+  }
+
+  Future<void> setUpdateCheckIntervalHours(int hours) async {
+    state = state.copyWith(updateCheckIntervalHours: hours);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('cp_update_interval_h', hours);
+  }
+
+  Future<void> markUpdateCheckedNow() async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    state = state.copyWith(lastUpdateCheckMs: nowMs);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('cp_last_update_check_ms', nowMs);
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {

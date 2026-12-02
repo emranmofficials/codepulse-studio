@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:codepulse_studio/services/agent_runtime.dart';
+import 'package:codepulse_studio/services/app_update_service.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
 import 'package:codepulse_studio/services/provider_catalog.dart';
 import 'package:codepulse_studio/services/surgical_edit_engine.dart';
@@ -129,6 +130,61 @@ void main() {
       final toolBlocks = msgs[2]['content'] as List;
       expect((toolBlocks[0] as Map)['type'], 'tool_result');
       expect((toolBlocks[0] as Map)['tool_use_id'], 'call_1');
+    });
+  });
+
+  group('AppUpdateService', () {
+    const sampleJson = '''
+    {
+      "version_code": 2,
+      "version_name": "1.1.0",
+      "min_supported_version_code": 2,
+      "changelog": ["Added OTA updater", "Improved streaming"],
+      "is_critical": false,
+      "beta": {
+        "version_code": 3,
+        "version_name": "1.2.0-beta.1",
+        "changelog": ["Beta feature"]
+      }
+    }
+    ''';
+
+    test('parses newer stable update and enforces min_supported_version_code', () {
+      final info = AppUpdateService.parseVersionJson(
+        rawJson: sampleJson,
+        currentVersionCode: 1,
+        currentVersionName: '1.0.0',
+        betaEnabled: false,
+      );
+      expect(info, isNotNull);
+      expect(info!.versionCode, 2);
+      expect(info.versionName, '1.1.0');
+      expect(info.isBeta, isFalse);
+      expect(info.isCritical, isTrue);
+      expect(info.changelog.length, 2);
+    });
+
+    test('picks beta channel when betaEnabled is true and beta is newer', () {
+      final info = AppUpdateService.parseVersionJson(
+        rawJson: sampleJson,
+        currentVersionCode: 2,
+        currentVersionName: '1.1.0',
+        betaEnabled: true,
+      );
+      expect(info, isNotNull);
+      expect(info!.versionCode, 3);
+      expect(info.versionName, '1.2.0-beta.1');
+      expect(info.isBeta, isTrue);
+    });
+
+    test('returns null when already up to date', () {
+      final info = AppUpdateService.parseVersionJson(
+        rawJson: sampleJson,
+        currentVersionCode: 2,
+        currentVersionName: '1.1.0',
+        betaEnabled: false,
+      );
+      expect(info, isNull);
     });
   });
 }

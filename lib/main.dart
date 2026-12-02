@@ -4,6 +4,7 @@ import 'package:local_auth/local_auth.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/app_providers.dart';
+import 'widgets/app_update_dialog.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +21,41 @@ class CodePulseApp extends ConsumerStatefulWidget {
 class _CodePulseAppState extends ConsumerState<CodePulseApp> {
   bool _unlocked = true;
   bool _checkedBio = false;
+  bool _checkedUpdate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(seconds: 2), _checkForUpdatesOnLaunch);
+  }
+
+  Future<void> _checkForUpdatesOnLaunch() async {
+    if (_checkedUpdate || !mounted) return;
+    _checkedUpdate = true;
+
+    final settings = ref.read(appSettingsProvider);
+    if (!settings.autoCheckUpdates) return;
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final intervalMs = settings.updateCheckIntervalHours * 3600 * 1000;
+    if (settings.lastUpdateCheckMs > 0 &&
+        (nowMs - settings.lastUpdateCheckMs) < intervalMs) {
+      return;
+    }
+
+    try {
+      final info = await ref.read(appUpdateServiceProvider).checkForUpdates(
+            betaEnabled: settings.betaUpdates,
+          );
+      await ref.read(appSettingsProvider.notifier).markUpdateCheckedNow();
+      final navCtx = rootNavigatorKey.currentContext;
+      if (info != null && navCtx != null && navCtx.mounted) {
+        await AppUpdateDialog.show(navCtx, info);
+      }
+    } catch (_) {
+      // Silent background check failure on launch.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
