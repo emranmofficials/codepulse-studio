@@ -23,14 +23,20 @@ class ToolJsonRepairer {
 
     // 1. Escape literal newlines/tabs inside JSON strings & strip trailing commas.
     var repaired = _escapeRawControlCharsInStrings(trimmed);
-    repaired = repaired.replaceAll(RegExp(r',\s*([}\]])'), r'$1');
+    repaired = repaired.replaceAllMapped(
+      RegExp(r',\s*([}\]])'),
+      (m) => m.group(1)!,
+    );
 
     final second = _tryDecodeMap(repaired);
     if (second != null) return second;
 
     // 2. Balance unclosed quotes and braces/brackets from truncated streams.
     repaired = _balanceJson(repaired);
-    repaired = repaired.replaceAll(RegExp(r',\s*([}\]])'), r'$1');
+    repaired = repaired.replaceAllMapped(
+      RegExp(r',\s*([}\]])'),
+      (m) => m.group(1)!,
+    );
 
     final third = _tryDecodeMap(repaired);
     if (third != null) return third;
