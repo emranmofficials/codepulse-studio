@@ -1,0 +1,823 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
+import '../core/router/app_router.dart';
+import '../core/theme/app_theme.dart';
+import '../models/agent_models.dart';
+import '../providers/app_providers.dart';
+import '../widgets/app_shell.dart';
+import '../widgets/codepulse_logo.dart';
+import '../widgets/inline_file_card.dart';
+import '../widgets/plan_tracker_card.dart';
+import '../widgets/task_details_panel.dart';
+
+class AgentScreen extends ConsumerStatefulWidget {
+  const AgentScreen({super.key});
+
+  @override
+  ConsumerState<AgentScreen> createState() => _AgentScreenState();
+}
+
+class _AgentScreenState extends ConsumerState<AgentScreen> {
+  final _promptCtrl = TextEditingController();
+  final _retryCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  final List<Attachment> _pendingAttachments = [];
+  static const _uuid = Uuid();
+
+  @override
+  void dispose() {
+    _promptCtrl.dispose();
+    _retryCtrl.dispose();
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final xfile = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 1600,
+    );
+    if (xfile == null) return;
+    final bytes = await File(xfile.path).readAsBytes();
+    final b64 = base64Encode(bytes);
+    final ext = xfile.name.split('.').last.toLowerCase();
+    final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
+    setState(() {
+      _pendingAttachments.add(
+        Attachment(
+          id: _uuid.v4(),
+          name: xfile.name,
+          mimeType: mime,
+          isImage: true,
+          localPath: xfile.path,
+          base64Data: b64,
+          sizeBytes: bytes.length,
+        ),
+      );
+    });
+  }
+
+  Future<void> _pickFile() async {
+    final result = await FilePicker.platform.pickFiles(allowMultiple: false);
+    if (result == null || result.files.single.path == null) return;
+    final pf = result.files.single;
+    final file = File(pf.path!);
+    final bytes = await file.readAsBytes();
+    String? text;
+    try {
+      text = utf8.decode(bytes);
+    } catch (_) {
+      text = '[Binary file: ${pf.name} (${bytes.length} bytes)]';
+    }
+    setState(() {
+      _pendingAttachments.add(
+        Attachment(
+          id: _uuid.v4(),
+          name: pf.name,
+          mimeType: 'text/plain',
+          isImage: false,
+          localPath: pf.path,
+          textContent: text,
+          sizeBytes: bytes.length,
+        ),
+      );
+    });
+  }
+
+  void _showAttachmentSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.add_photo_alternate_outlined),
+                title: const Text('Attach Image (Photo Picker)'),
+                subtitle: const Text('Zero-permission screenshot / UI reference'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickImage();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.attach_file_rounded),
+                title: const Text('Attach Code / JSON File (SAF)'),
+                subtitle: const Text('Include file contents in prompt context'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickFile();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submitPrompt() async {
+    final text = _promptCtrl.text.trim();
+    if (text.isEmpty && _pendingAttachments.isEmpty) return;
+
+    final provider = ref.read(providersProvider).activeProvider;
+    if (provider.authType.name != 'none' && !provider.hasKey) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Configure an API key for ${provider.name} first.'),
+          action: SnackBarAction(
+            label: 'Providers',
+            onPressed: () => context.go(AppRoutes.providers),
+          ),
+        ),
+      );
+      return;
+    }
+
+    final attachments = List<Attachment>.from(_pendingAttachments);
+    _promptCtrl.clear();
+    setState(() => _pendingAttachments.clear());
+
+    await ref
+        .read(agentSessionProvider.notifier)
+        .sendPrompt(text, attachments: attachments);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeProject =
+        ref.watch(workspaceProvider.select((s) => s.activeProject));
+    final activeSession =
+        ref.watch(workspaceProvider.select((s) => s.activeSession));
+    final activeProvider =
+        ref.watch(providersProvider.select((p) => p.activeProvider));
+    final messages =
+        ref.watch(agentSessionProvider.select((s) => s.messages));
+    final todos = ref.watch(agentSessionProvider.select((s) => s.todos));
+    final mode = ref.watch(agentSessionProvider.select((s) => s.mode));
+    final telemetry =
+        ref.watch(agentSessionProvider.select((s) => s.telemetry));
+    final queuedCount =
+        ref.watch(agentSessionProvider.select((s) => s.queuedPrompts.length));
+    final pendingApproval =
+        ref.watch(agentSessionProvider.select((s) => s.pendingApproval));
+
+    final scheme = Theme.of(context).colorScheme;
+    final pulse = context.pulseColors;
+    final textTheme = Theme.of(context).textTheme;
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: isWide
+            ? null
+            : IconButton(
+                tooltip: 'Open Workspace Drawer',
+                onPressed: () => appShellScaffoldKey.currentState?.openDrawer(),
+                icon: const Icon(Icons.menu_rounded),
+              ),
+        titleSpacing: isWide ? 16 : 0,
+        title: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => context.go(AppRoutes.providers),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        activeProject?.name ?? 'CodePulse Studio',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: pulse.fillSubtle,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        activeSession?.title ?? 'Chat',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  activeProvider.selectedModel.isNotEmpty
+                      ? activeProvider.selectedModel
+                      : activeProvider.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: pulse.monoStyle(context, color: scheme.primary),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Live Preview',
+            onPressed: () => context.push(AppRoutes.preview),
+            icon: const Icon(Icons.play_arrow_rounded),
+          ),
+          IconButton(
+            tooltip: 'Files',
+            onPressed: () => context.go(AppRoutes.files),
+            icon: const Icon(Icons.folder_outlined),
+          ),
+          IconButton(
+            tooltip: 'Shell & Activity',
+            onPressed: () => context.push(AppRoutes.terminal),
+            icon: const Icon(Icons.terminal_rounded),
+          ),
+          IconButton(
+            tooltip: 'New Chat',
+            onPressed: activeProject == null
+                ? null
+                : () => ref
+                    .read(workspaceProvider.notifier)
+                    .createSession(activeProject.id),
+            icon: const Icon(Icons.edit_square, size: 20),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Subtle AntiGem-style context status strip
+          if (telemetry.contextFilesCount > 0 || telemetry.wasCompacted)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.memory_rounded,
+                    size: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${telemetry.contextFilesCount} files · ~${telemetry.estimatedTokens} tok · ${(telemetry.contextWindow / 1024).round()}K ctx'
+                      '${telemetry.wasCompacted ? ' · compacted' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: pulse.monoStyle(
+                        context,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          TaskDetailsPanel(
+            telemetry: telemetry,
+            onTapFile: (path) => context.push(AppRoutes.editor, extra: path),
+          ),
+
+          PlanTrackerCard(todos: todos),
+
+          if (pendingApproval != null)
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              color: scheme.primaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.shield_outlined, color: scheme.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Approve action: ${pendingApproval.summary}',
+                            style: textTheme.titleSmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      pendingApproval.argumentsJson,
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                      style: pulse.monoStyle(context),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => ref
+                              .read(agentSessionProvider.notifier)
+                              .resolveApproval(false),
+                          child: const Text('Reject'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: () => ref
+                              .read(agentSessionProvider.notifier)
+                              .resolveApproval(true),
+                          child: const Text('Approve'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // Chat-first AntiGem message timeline
+          Expanded(
+            child: messages.isEmpty
+                ? _EmptyAgentWelcome(
+                    projectName: activeProject?.name ?? 'CodePulse Studio',
+                    onQuickPrompt: (p) {
+                      _promptCtrl.text = p;
+                    },
+                  )
+                : ListView.builder(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final msg = messages[index];
+                      return _AntiGemMessageRow(
+                        message: msg,
+                        retryController: _retryCtrl,
+                        onRetrySend: (guidance) async {
+                          final prompt = guidance.trim().isEmpty
+                              ? 'Resume and complete the remaining steps.'
+                              : guidance.trim();
+                          _retryCtrl.clear();
+                          await ref
+                              .read(agentSessionProvider.notifier)
+                              .sendPrompt(prompt);
+                        },
+                      );
+                    },
+                  ),
+          ),
+
+          if (_pendingAttachments.isNotEmpty)
+            SizedBox(
+              height: 44,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                scrollDirection: Axis.horizontal,
+                itemCount: _pendingAttachments.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final att = _pendingAttachments[index];
+                  return InputChip(
+                    avatar: Icon(
+                      att.isImage ? Icons.image_outlined : Icons.attach_file,
+                      size: 16,
+                    ),
+                    label: Text(att.name),
+                    onDeleted: () {
+                      setState(() => _pendingAttachments.removeAt(index));
+                    },
+                  );
+                },
+              ),
+            ),
+
+          // AntiGem Floating Pill Composer
+          SafeArea(
+            top: false,
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
+              decoration: BoxDecoration(
+                color: pulse.fillSubtle,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: pulse.borderSubtle),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: _promptCtrl,
+                    minLines: 1,
+                    maxLines: 5,
+                    decoration: InputDecoration(
+                      hintText: telemetry.isRunning
+                          ? 'Queue a follow-up message…'
+                          : 'Ask CodePulse anything…',
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    onSubmitted: (_) => _submitPrompt(),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Attach image or file',
+                        onPressed: _showAttachmentSheet,
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                      ),
+                      // Execution Mode Selector Pill
+                      PopupMenuButton<ExecutionMode>(
+                        initialValue: mode,
+                        onSelected: (m) =>
+                            ref.read(agentSessionProvider.notifier).setMode(m),
+                        itemBuilder: (ctx) => [
+                          for (final m in ExecutionMode.values)
+                            PopupMenuItem(
+                              value: m,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(m.label, style: textTheme.labelLarge),
+                                  Text(
+                                    m.description,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                switch (mode) {
+                                  ExecutionMode.build => Icons.build_rounded,
+                                  ExecutionMode.plan => Icons.map_outlined,
+                                  ExecutionMode.supervised =>
+                                    Icons.verified_user_outlined,
+                                },
+                                size: 15,
+                                color: scheme.onPrimaryContainer,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                mode.label,
+                                style: textTheme.labelMedium?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                Icons.keyboard_arrow_down,
+                                size: 16,
+                                color: scheme.onPrimaryContainer,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (queuedCount > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Chip(
+                            label: Text('+$queuedCount'),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      if (telemetry.isRunning)
+                        IconButton.filled(
+                          style: IconButton.styleFrom(
+                            backgroundColor: scheme.error,
+                            foregroundColor: scheme.onError,
+                          ),
+                          tooltip: 'Stop',
+                          onPressed: () =>
+                              ref.read(agentSessionProvider.notifier).stopRun(),
+                          icon: const Icon(Icons.stop_rounded),
+                        )
+                      else
+                        IconButton.filled(
+                          tooltip: 'Send',
+                          onPressed: _submitPrompt,
+                          icon: const Icon(Icons.arrow_upward_rounded),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyAgentWelcome extends StatelessWidget {
+  const _EmptyAgentWelcome({
+    required this.projectName,
+    required this.onQuickPrompt,
+  });
+
+  final String projectName;
+  final void Function(String prompt) onQuickPrompt;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final pulse = context.pulseColors;
+    final textTheme = Theme.of(context).textTheme;
+    const prompts = [
+      'Build a clean responsive portfolio with dark & light toggle',
+      'Audit index.html, styles.css, and app.js for bugs',
+      'Create an interactive kanban board with localStorage',
+    ];
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CodePulseLogo(size: 54),
+            const SizedBox(height: 16),
+            Text(
+              'What are we building in $projectName?',
+              textAlign: TextAlign.center,
+              style: textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Build, Plan, or Supervise autonomous edits with live WebView preview.',
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 22),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final p in prompts)
+                  ActionChip(
+                    backgroundColor: pulse.obsidianElevated,
+                    side: BorderSide(color: pulse.borderSubtle),
+                    avatar: Icon(
+                      Icons.auto_awesome,
+                      size: 16,
+                      color: scheme.primary,
+                    ),
+                    label: Text(p),
+                    onPressed: () => onQuickPrompt(p),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AntiGemMessageRow extends StatelessWidget {
+  const _AntiGemMessageRow({
+    required this.message,
+    required this.retryController,
+    required this.onRetrySend,
+  });
+
+  final ChatMessage message;
+  final TextEditingController retryController;
+  final Future<void> Function(String guidance) onRetrySend;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final pulse = context.pulseColors;
+    final textTheme = Theme.of(context).textTheme;
+    final isUser = message.role == MessageRole.user;
+
+    if (isUser) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 16, left: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: pulse.userBubble,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message.content,
+                style: textTheme.bodyLarge,
+              ),
+              if (message.attachments.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final att in message.attachments)
+                      Chip(
+                        label: Text(att.name),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    // AntiGem clean open-canvas assistant message
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const CodePulseLogo(size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'CodePulse',
+                style: textTheme.labelLarge?.copyWith(
+                  color: scheme.onSurface,
+                ),
+              ),
+              const Spacer(),
+              if (message.status == MessageStatus.running)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Copy',
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: message.content));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Copied to clipboard')),
+                    );
+                  },
+                  icon: Icon(
+                    Icons.copy_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+          if (message.thinking != null && message.thinking!.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 6, bottom: 8),
+              decoration: BoxDecoration(
+                color: pulse.thinkingBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: pulse.borderSubtle),
+              ),
+              child: ExpansionTile(
+                dense: true,
+                shape: const Border(),
+                leading: Icon(
+                  Icons.psychology_outlined,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: Text(
+                  'Thinking',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                    child: SelectableText(
+                      message.thinking!,
+                      style: pulse.monoStyle(
+                        context,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
+          SelectableText(
+            message.content.isEmpty && message.status == MessageStatus.running
+                ? 'Thinking…'
+                : message.content,
+            style: textTheme.bodyLarge?.copyWith(height: 1.5),
+          ),
+          for (final card in message.fileCards)
+            InlineFileCard(
+              card: card,
+              onEdit: () => context.push(
+                AppRoutes.editor,
+                extra: card.relativePath,
+              ),
+              onPreview: () => context.push(AppRoutes.preview),
+              onDiff: () => context.push(
+                AppRoutes.diff,
+                extra: DiffViewerArgs(
+                  relativePath: card.relativePath,
+                  unifiedDiff: card.unifiedDiff ?? '',
+                  backupId: card.backupId,
+                ),
+              ),
+            ),
+          if (message.status == MessageStatus.failed ||
+              message.status == MessageStatus.blocked) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.errorContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    message.errorDetail ?? 'Task paused or failed.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onErrorContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: retryController,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: 'Optional guidance to resume…',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () => onRetrySend(retryController.text),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

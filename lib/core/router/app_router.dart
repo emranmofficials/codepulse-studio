@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../screens/agent_screen.dart';
+import '../../screens/code_editor_screen.dart';
+import '../../screens/diff_viewer_screen.dart';
+import '../../screens/files_screen.dart';
+import '../../screens/home_screen.dart';
+import '../../screens/preview_screen.dart';
+import '../../screens/providers_screen.dart';
+import '../../screens/settings_screen.dart';
+import '../../screens/terminal_screen.dart';
+import '../../widgets/app_shell.dart';
+
+class AppRoutes {
+  AppRoutes._();
+
+  static const home = '/home';
+  static const agent = '/agent';
+  static const files = '/files';
+  static const providers = '/providers';
+  static const settings = '/settings';
+  static const editor = '/editor';
+  static const diff = '/diff';
+  static const preview = '/preview';
+  static const terminal = '/terminal';
+}
+
+class DiffViewerArgs {
+  const DiffViewerArgs({
+    required this.relativePath,
+    required this.unifiedDiff,
+    this.backupId,
+  });
+
+  final String relativePath;
+  final String unifiedDiff;
+  final String? backupId;
+}
+
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
+final GoRouter appRouter = GoRouter(
+  navigatorKey: rootNavigatorKey,
+  initialLocation: AppRoutes.agent,
+  routes: [
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          AppShell(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.home,
+              builder: (context, state) => const HomeScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.agent,
+              builder: (context, state) => const AgentScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.files,
+              builder: (context, state) => const FilesScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.providers,
+              builder: (context, state) => const ProvidersScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRoutes.settings,
+              builder: (context, state) => const SettingsScreen(),
+            ),
+          ],
+        ),
+      ],
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.editor,
+      builder: (context, state) {
+        final path = (state.extra as String?) ?? 'index.html';
+        return CodeEditorScreen(relativePath: path);
+      },
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.diff,
+      builder: (context, state) {
+        final args = state.extra as DiffViewerArgs?;
+        return DiffViewerScreen(
+          relativePath: args?.relativePath ?? 'file',
+          unifiedDiff: args?.unifiedDiff ?? '',
+          backupId: args?.backupId,
+        );
+      },
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.preview,
+      builder: (context, state) => const PreviewScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.terminal,
+      builder: (context, state) => const TerminalScreen(),
+    ),
+  ],
+);

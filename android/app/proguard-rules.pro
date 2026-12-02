@@ -1,0 +1,2 @@
+-keep class com.codepulse.studio.** { *; }
+-dontwarn com.google.errorprone.annotations.**

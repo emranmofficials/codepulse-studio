@@ -1,0 +1,378 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:local_auth/local_auth.dart';
+import '../core/theme/app_theme.dart';
+import '../models/agent_models.dart';
+import '../providers/app_providers.dart';
+import '../widgets/app_shell.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _instructionsCtrl = TextEditingController();
+  bool _initializedCtrl = false;
+
+  @override
+  void dispose() {
+    _instructionsCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(appSettingsProvider);
+    final usage = ref.watch(providersProvider.select((p) => p.usageTotals));
+    final pulse = context.pulseColors;
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
+
+    if (!_initializedCtrl && settings.customInstructions.isNotEmpty) {
+      _instructionsCtrl.text = settings.customInstructions;
+      _initializedCtrl = true;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: isWide
+            ? null
+            : IconButton(
+                tooltip: 'Open Drawer',
+                onPressed: () => appShellScaffoldKey.currentState?.openDrawer(),
+                icon: const Icon(Icons.menu_rounded),
+              ),
+        title: const Text('Themes & Settings'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Appearance (AntiGem Themes)', style: textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SegmentedButton<ThemeMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          icon: Icon(Icons.brightness_auto_outlined),
+                          label: Text('System'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          icon: Icon(Icons.light_mode_outlined),
+                          label: Text('Light'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          icon: Icon(Icons.dark_mode_outlined),
+                          label: Text('Dark'),
+                        ),
+                      ],
+                      selected: {settings.themeMode},
+                      onSelectionChanged: (set) {
+                        ref
+                            .read(appSettingsProvider.notifier)
+                            .setThemeMode(set.first);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Theme Presets',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final preset in AppTheme.presets)
+                          ChoiceChip(
+                            avatar: Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: preset.colorScheme.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: preset.colorScheme.surface,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            label: Text(preset.name),
+                            selected: preset.isDark
+                                ? settings.darkThemeId == preset.id
+                                : settings.lightThemeId == preset.id,
+                            onSelected: (_) {
+                              ref
+                                  .read(appSettingsProvider.notifier)
+                                  .setThemePreset(
+                                    preset.id,
+                                    isDark: preset.isDark,
+                                  );
+                              ref
+                                  .read(appSettingsProvider.notifier)
+                                  .setThemeMode(
+                                    preset.isDark
+                                        ? ThemeMode.dark
+                                        : ThemeMode.light,
+                                  );
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            Text('Agent Runtime', style: textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    title: const Text('Default Execution Mode'),
+                    subtitle: Text(settings.defaultMode.description),
+                    trailing: DropdownButton<ExecutionMode>(
+                      value: settings.defaultMode,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (final m in ExecutionMode.values)
+                          DropdownMenuItem(value: m, child: Text(m.label)),
+                      ],
+                      onChanged: (m) {
+                        if (m != null) {
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .setDefaultMode(m);
+                        }
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    title: const Text('Auto-Verify After Build'),
+                    subtitle: const Text(
+                      'Run HTML/CSS/JS/JSON checks after agent edits',
+                    ),
+                    value: settings.autoVerify,
+                    onChanged: (v) =>
+                        ref.read(appSettingsProvider.notifier).setAutoVerify(v),
+                  ),
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Text('Context Compaction Threshold'),
+                            const Spacer(),
+                            Text(
+                              '${(settings.compactionThreshold * 100).round()}%',
+                              style: pulse.monoStyle(
+                                context,
+                                color: pulse.cyanTelemetry,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Slider(
+                          min: 0.40,
+                          max: 0.85,
+                          divisions: 9,
+                          value: settings.compactionThreshold,
+                          onChanged: (v) => ref
+                              .read(appSettingsProvider.notifier)
+                              .setCompactionThreshold(v),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            Text('Custom Agent Instructions', style: textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _instructionsCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Global coding style or instructions injected into ContextBuilder…',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.tonal(
+                        onPressed: () async {
+                          await ref
+                              .read(appSettingsProvider.notifier)
+                              .setCustomInstructions(_instructionsCtrl.text);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Instructions saved')),
+                            );
+                          }
+                        },
+                        child: const Text('Save Instructions'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            Text('Security & Privacy', style: textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text('Biometric Vault Lock'),
+                    subtitle: const Text(
+                      'Require fingerprint/biometrics on app launch',
+                    ),
+                    value: settings.biometricLock,
+                    onChanged: (v) async {
+                      if (v) {
+                        final auth = LocalAuthentication();
+                        final supported = await auth.isDeviceSupported();
+                        if (!supported && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Biometric hardware unavailable.'),
+                            ),
+                          );
+                          return;
+                        }
+                      }
+                      await ref
+                          .read(appSettingsProvider.notifier)
+                          .setBiometricLock(v);
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(
+                      Icons.enhanced_encryption_outlined,
+                      color: pulse.emeraldSuccess,
+                    ),
+                    title: const Text('Encrypted Keystore Vault'),
+                    subtitle: const Text(
+                      'API keys & MCP tokens are encrypted locally via Android Keystore.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            Text('Usage Telemetry', style: textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _StatBox(
+                          label: 'Requests',
+                          value: '${usage['requests'] ?? 0}',
+                        ),
+                        _StatBox(
+                          label: 'Prompt Tokens',
+                          value: '${usage['promptTokens'] ?? 0}',
+                        ),
+                        _StatBox(
+                          label: 'Output Tokens',
+                          value: '${usage['completionTokens'] ?? 0}',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () async {
+                          await ref
+                              .read(databaseServiceProvider)
+                              .clearUsageMetrics();
+                          await ref
+                              .read(providersProvider.notifier)
+                              .refreshUsage();
+                        },
+                        child: Text(
+                          'Reset Telemetry',
+                          style: TextStyle(color: scheme.error),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatBox extends StatelessWidget {
+  const _StatBox({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final pulse = context.pulseColors;
+    return Column(
+      children: [
+        Text(
+          value,
+          style: pulse.monoStyle(
+            context,
+            color: pulse.emeraldSuccess,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
+      ],
+    );
+  }
+}
