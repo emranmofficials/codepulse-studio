@@ -32,9 +32,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: codepulse-studio-release-apk
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            CodePulse-Studio-v*.apk
+          path: CodePulse-Studio-v*.apk
       - name: Publish GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
