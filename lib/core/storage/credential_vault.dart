@@ -6,7 +6,7 @@ class CredentialVault {
   CredentialVault({FlutterSecureStorage? storage})
       : _storage = storage ??
             const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
+              aOptions: AndroidOptions(),
             );
 
   final FlutterSecureStorage _storage;
