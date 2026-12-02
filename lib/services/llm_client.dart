@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/agent_models.dart';
 import '../models/provider_models.dart';
+import 'tool_json_repairer.dart';
 
 class LlmToolCall {
   const LlmToolCall({
@@ -49,7 +50,8 @@ class LlmStreamDelta {
 }
 
 /// Unified LLM HTTP/SSE client supporting OpenAI Chat Completions,
-/// Google Gemini API, and Anthropic Messages API.
+/// Google Gemini API (streaming & native functionCall/functionResponse),
+/// and Anthropic Messages API (streaming & native tool_use/tool_result + Vision).
 class LlmClient {
   LlmClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
 
@@ -116,7 +118,6 @@ class LlmClient {
           .toList();
     }
 
-    // OpenAI-compatible /models
     final uri = Uri.parse('$base/models');
     final headers = _buildHeaders(provider, apiKey);
     final res = await _http
@@ -154,6 +155,7 @@ class LlmClient {
           messages: messages,
           tools: tools,
           onDelta: onDelta,
+          isCancelled: isCancelled,
         );
       case ApiFormat.anthropic:
         return _callAnthropic(
@@ -163,6 +165,7 @@ class LlmClient {
           messages: messages,
           tools: tools,
           onDelta: onDelta,
+          isCancelled: isCancelled,
         );
       case ApiFormat.openAiChat:
         return _callOpenAi(
@@ -356,24 +359,68 @@ class LlmClient {
     );
   }
 
-  Future<LlmResponse> _callGemini({
-    required AiProviderConfig provider,
-    required String? apiKey,
-    required String systemPrompt,
-    required List<Map<String, Object?>> messages,
-    required List<Map<String, Object?>> tools,
-    void Function(LlmStreamDelta delta)? onDelta,
-  }) async {
-    final base = provider.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    final model = provider.selectedModel.isNotEmpty
-        ? provider.selectedModel
-        : 'gemini-2.5-flash';
-    final keyParam = apiKey != null && apiKey.isNotEmpty ? '?key=$apiKey' : '';
-    final uri = Uri.parse('$base/models/$model:generateContent$keyParam');
-
+  /// Converts OpenAI-style conversation turns into Gemini `contents` with
+  /// native `functionCall`, `functionResponse`, and `inline_data` vision parts.
+  static List<Map<String, Object?>> buildGeminiContents(
+    List<Map<String, Object?>> messages,
+  ) {
     final contents = <Map<String, Object?>>[];
+
+    void appendTurn(String role, List<Map<String, Object?>> parts) {
+      if (parts.isEmpty) return;
+      if (contents.isNotEmpty && contents.last['role'] == role) {
+        final existing = contents.last['parts'] as List<Map<String, Object?>>;
+        existing.addAll(parts);
+      } else {
+        contents.add({'role': role, 'parts': List<Map<String, Object?>>.from(parts)});
+      }
+    }
+
     for (final msg in messages) {
-      final role = msg['role'] == 'assistant' ? 'model' : 'user';
+      final roleRaw = msg['role'] as String? ?? 'user';
+
+      if (roleRaw == 'tool') {
+        final fnName = (msg['name'] as String?) ?? 'tool';
+        final resultText = (msg['content'] as String?) ?? '';
+        appendTurn('user', [
+          {
+            'functionResponse': {
+              'name': fnName,
+              'response': {'result': resultText},
+            },
+          },
+        ]);
+        continue;
+      }
+
+      if (roleRaw == 'assistant') {
+        final parts = <Map<String, Object?>>[];
+        final rawContent = msg['content'];
+        if (rawContent is String && rawContent.isNotEmpty) {
+          parts.add({'text': rawContent});
+        }
+        final toolCalls = msg['tool_calls'];
+        if (toolCalls is List) {
+          for (final tc in toolCalls.whereType<Map>()) {
+            final fn = tc['function'];
+            if (fn is Map) {
+              final name = (fn['name'] as String?) ?? '';
+              final argsRaw = (fn['arguments'] as String?) ?? '{}';
+              final argsMap = ToolJsonRepairer.parseOrRepair(argsRaw);
+              parts.add({
+                'functionCall': {
+                  'name': name,
+                  'args': argsMap,
+                },
+              });
+            }
+          }
+        }
+        appendTurn('model', parts);
+        continue;
+      }
+
+      // User turn (text + optional image_url parts)
       final rawContent = msg['content'];
       final parts = <Map<String, Object?>>[];
       if (rawContent is String && rawContent.isNotEmpty) {
@@ -396,15 +443,26 @@ class LlmClient {
           }
         }
       }
-      if (msg['role'] == 'tool') {
-        parts.add({
-          'text': '[Tool Result (${msg['name'] ?? 'tool'})]: ${msg['content']}',
-        });
-      }
-      if (parts.isNotEmpty) {
-        contents.add({'role': role, 'parts': parts});
-      }
+      appendTurn('user', parts);
     }
+
+    return contents;
+  }
+
+  Future<LlmResponse> _callGemini({
+    required AiProviderConfig provider,
+    required String? apiKey,
+    required String systemPrompt,
+    required List<Map<String, Object?>> messages,
+    required List<Map<String, Object?>> tools,
+    void Function(LlmStreamDelta delta)? onDelta,
+    bool Function()? isCancelled,
+  }) async {
+    final base = provider.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final model = provider.selectedModel.isNotEmpty
+        ? provider.selectedModel
+        : 'gemini-2.5-flash';
+    final contents = buildGeminiContents(messages);
 
     final fnDecls = tools.map((t) {
       final fn = Map<String, Object?>.from(t['function'] as Map);
@@ -428,28 +486,111 @@ class LlmClient {
         ],
     };
 
-    final res = await _http
-        .post(
-          uri,
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 120));
-
-    if (res.statusCode >= 300) {
-      throw Exception('Gemini HTTP ${res.statusCode}: ${res.body}');
+    if (!provider.supportsStreaming) {
+      final keyParam = apiKey != null && apiKey.isNotEmpty ? '?key=$apiKey' : '';
+      final uri = Uri.parse('$base/models/$model:generateContent$keyParam');
+      final res = await _http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 120));
+      if (res.statusCode >= 300) {
+        throw Exception('Gemini HTTP ${res.statusCode}: ${res.body}');
+      }
+      return _parseGeminiChunk(
+        jsonDecode(res.body) as Map<String, dynamic>,
+        onDelta: onDelta,
+      );
     }
 
-    final map = jsonDecode(res.body) as Map<String, dynamic>;
-    final candidates = (map['candidates'] as List<dynamic>?) ?? const [];
-    if (candidates.isEmpty) {
-      return const LlmResponse(content: '');
+    final keySuffix = apiKey != null && apiKey.isNotEmpty ? '&key=$apiKey' : '';
+    final uri = Uri.parse('$base/models/$model:streamGenerateContent?alt=sse$keySuffix');
+    final req = http.Request('POST', uri);
+    req.headers['Content-Type'] = 'application/json';
+    req.body = jsonEncode(body);
+
+    final streamed = await _http.send(req).timeout(const Duration(seconds: 90));
+    if (streamed.statusCode >= 300) {
+      final errBody = await streamed.stream.bytesToString();
+      throw Exception('Gemini HTTP ${streamed.statusCode}: $errBody');
     }
-    final cand = candidates.first as Map<String, dynamic>;
-    final parts = ((cand['content'] as Map?)?['parts'] as List<dynamic>?) ?? const [];
+
     final textBuf = StringBuffer();
     final toolCalls = <LlmToolCall>[];
-    var idx = 0;
+    var finishReason = 'STOP';
+    var promptTokens = 0;
+    var completionTokens = 0;
+
+    final lineStream = streamed.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+
+    await for (final line in lineStream) {
+      if (isCancelled != null && isCancelled()) {
+        throw Exception('Cancelled by user');
+      }
+      final trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      final data = trimmed.substring(5).trim();
+      if (data.isEmpty || data == '[DONE]') continue;
+
+      Map<String, dynamic> chunk;
+      try {
+        chunk = jsonDecode(data) as Map<String, dynamic>;
+      } catch (_) {
+        continue;
+      }
+
+      final parsed = _parseGeminiChunk(
+        chunk,
+        toolStartIndex: toolCalls.length,
+        onDelta: onDelta,
+      );
+      if (parsed.content.isNotEmpty) textBuf.write(parsed.content);
+      if (parsed.toolCalls.isNotEmpty) toolCalls.addAll(parsed.toolCalls);
+      if (parsed.finishReason.isNotEmpty) finishReason = parsed.finishReason;
+      if (parsed.promptTokens > 0) promptTokens = parsed.promptTokens;
+      if (parsed.completionTokens > 0) {
+        completionTokens = parsed.completionTokens;
+      }
+    }
+
+    return LlmResponse(
+      content: textBuf.toString(),
+      toolCalls: toolCalls,
+      finishReason: finishReason,
+      promptTokens: promptTokens,
+      completionTokens: completionTokens,
+    );
+  }
+
+  LlmResponse _parseGeminiChunk(
+    Map<String, dynamic> map, {
+    int toolStartIndex = 0,
+    void Function(LlmStreamDelta delta)? onDelta,
+  }) {
+    final candidates = (map['candidates'] as List<dynamic>?) ?? const [];
+    final usage = map['usageMetadata'] as Map<String, dynamic>?;
+    final promptTokens = (usage?['promptTokenCount'] as num?)?.toInt() ?? 0;
+    final completionTokens =
+        (usage?['candidatesTokenCount'] as num?)?.toInt() ?? 0;
+
+    if (candidates.isEmpty) {
+      return LlmResponse(
+        content: '',
+        promptTokens: promptTokens,
+        completionTokens: completionTokens,
+      );
+    }
+
+    final cand = candidates.first as Map<String, dynamic>;
+    final parts =
+        ((cand['content'] as Map?)?['parts'] as List<dynamic>?) ?? const [];
+    final textBuf = StringBuffer();
+    final toolCalls = <LlmToolCall>[];
+    var idx = toolStartIndex;
 
     for (final p in parts.whereType<Map>()) {
       if (p['text'] is String) {
@@ -458,24 +599,116 @@ class LlmClient {
         onDelta?.call(LlmStreamDelta(textDelta: t));
       } else if (p['functionCall'] is Map) {
         final fc = Map<String, dynamic>.from(p['functionCall'] as Map);
+        final fnName = (fc['name'] as String?) ?? '';
+        final argsJson = jsonEncode(fc['args'] ?? const {});
+        onDelta?.call(
+          LlmStreamDelta(activeToolName: fnName, toolArgsSoFar: argsJson),
+        );
         toolCalls.add(
           LlmToolCall(
             id: 'gemini_call_${idx++}',
-            name: (fc['name'] as String?) ?? '',
-            rawArguments: jsonEncode(fc['args'] ?? const {}),
+            name: fnName,
+            rawArguments: argsJson,
           ),
         );
       }
     }
 
-    final usage = map['usageMetadata'] as Map<String, dynamic>?;
     return LlmResponse(
       content: textBuf.toString(),
       toolCalls: toolCalls,
       finishReason: (cand['finishReason'] as String?) ?? 'STOP',
-      promptTokens: (usage?['promptTokenCount'] as num?)?.toInt() ?? 0,
-      completionTokens: (usage?['candidatesTokenCount'] as num?)?.toInt() ?? 0,
+      promptTokens: promptTokens,
+      completionTokens: completionTokens,
     );
+  }
+
+  /// Converts OpenAI-style turns into Anthropic Messages format with native
+  /// `tool_use`, `tool_result`, and base64 `image` blocks, merging adjacent same-role turns.
+  static List<Map<String, Object?>> buildAnthropicMessages(
+    List<Map<String, Object?>> messages,
+  ) {
+    final out = <Map<String, Object?>>[];
+
+    void appendTurn(String role, List<Map<String, Object?>> blocks) {
+      if (blocks.isEmpty) return;
+      if (out.isNotEmpty && out.last['role'] == role) {
+        final existing = out.last['content'] as List<Map<String, Object?>>;
+        existing.addAll(blocks);
+      } else {
+        out.add({'role': role, 'content': List<Map<String, Object?>>.from(blocks)});
+      }
+    }
+
+    for (final m in messages) {
+      final roleRaw = (m['role'] as String?) ?? 'user';
+
+      if (roleRaw == 'tool') {
+        appendTurn('user', [
+          {
+            'type': 'tool_result',
+            'tool_use_id': (m['tool_call_id'] as String?) ?? 'tool_call',
+            'content': (m['content'] as String?) ?? '',
+          },
+        ]);
+        continue;
+      }
+
+      if (roleRaw == 'assistant') {
+        final blocks = <Map<String, Object?>>[];
+        final text = m['content'];
+        if (text is String && text.isNotEmpty) {
+          blocks.add({'type': 'text', 'text': text});
+        }
+        final toolCalls = m['tool_calls'];
+        if (toolCalls is List) {
+          for (final tc in toolCalls.whereType<Map>()) {
+            final fn = tc['function'];
+            if (fn is Map) {
+              blocks.add({
+                'type': 'tool_use',
+                'id': (tc['id'] as String?) ?? 'tool_${blocks.length}',
+                'name': (fn['name'] as String?) ?? '',
+                'input': ToolJsonRepairer.parseOrRepair(
+                  (fn['arguments'] as String?) ?? '{}',
+                ),
+              });
+            }
+          }
+        }
+        appendTurn('assistant', blocks);
+        continue;
+      }
+
+      // User turn (string or OpenAI multimodal list)
+      final rawContent = m['content'];
+      final blocks = <Map<String, Object?>>[];
+      if (rawContent is String && rawContent.isNotEmpty) {
+        blocks.add({'type': 'text', 'text': rawContent});
+      } else if (rawContent is List) {
+        for (final item in rawContent.whereType<Map>()) {
+          if (item['type'] == 'text') {
+            blocks.add({'type': 'text', 'text': item['text']});
+          } else if (item['type'] == 'image_url') {
+            final url = (item['image_url'] as Map)['url'] as String? ?? '';
+            final match = RegExp(r'^data:([^;]+);base64,(.+)$').firstMatch(url);
+            if (match != null) {
+              blocks.add({
+                'type': 'image',
+                'source': {
+                  'type': 'base64',
+                  'media_type': match.group(1),
+                  'data': match.group(2),
+                },
+              });
+            }
+          }
+        }
+      }
+      appendTurn('user', blocks);
+    }
+
+    return out;
   }
 
   Future<LlmResponse> _callAnthropic({
@@ -485,6 +718,7 @@ class LlmClient {
     required List<Map<String, Object?>> messages,
     required List<Map<String, Object?>> tools,
     void Function(LlmStreamDelta delta)? onDelta,
+    bool Function()? isCancelled,
   }) async {
     final base = provider.baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/messages');
@@ -492,14 +726,7 @@ class LlmClient {
         ? provider.selectedModel
         : 'claude-sonnet-4-20250514';
 
-    final anthropicMsgs = <Map<String, Object?>>[];
-    for (final m in messages) {
-      final role = m['role'] == 'assistant' ? 'assistant' : 'user';
-      final content = m['role'] == 'tool'
-          ? '[Tool Result (${m['name'] ?? 'tool'})]: ${m['content']}'
-          : m['content'];
-      anthropicMsgs.add({'role': role, 'content': content});
-    }
+    final anthropicMsgs = buildAnthropicMessages(messages);
 
     final anthropicTools = tools.map((t) {
       final fn = Map<String, Object?>.from(t['function'] as Map);
@@ -513,6 +740,7 @@ class LlmClient {
     final body = {
       'model': model,
       'max_tokens': 8192,
+      'stream': provider.supportsStreaming,
       'system': systemPrompt,
       'messages': anthropicMsgs,
       if (provider.supportsToolCalling && anthropicTools.isNotEmpty)
@@ -523,38 +751,157 @@ class LlmClient {
       'anthropic-version': '2023-06-01',
     });
 
-    final res = await _http
-        .post(uri, headers: headers, body: jsonEncode(body))
-        .timeout(const Duration(seconds: 120));
-    if (res.statusCode >= 300) {
-      throw Exception('Anthropic HTTP ${res.statusCode}: ${res.body}');
+    if (!provider.supportsStreaming) {
+      final res = await _http
+          .post(uri, headers: headers, body: jsonEncode(body))
+          .timeout(const Duration(seconds: 120));
+      if (res.statusCode >= 300) {
+        throw Exception('Anthropic HTTP ${res.statusCode}: ${res.body}');
+      }
+      final map = jsonDecode(res.body) as Map<String, dynamic>;
+      final blocks = (map['content'] as List<dynamic>?) ?? const [];
+      final textBuf = StringBuffer();
+      final thinkingBuf = StringBuffer();
+      final calls = <LlmToolCall>[];
+      for (final b in blocks.whereType<Map>()) {
+        if (b['type'] == 'text') {
+          final t = (b['text'] as String?) ?? '';
+          textBuf.write(t);
+          onDelta?.call(LlmStreamDelta(textDelta: t));
+        } else if (b['type'] == 'thinking') {
+          final th = (b['thinking'] as String?) ?? '';
+          thinkingBuf.write(th);
+          onDelta?.call(LlmStreamDelta(thinkingDelta: th));
+        } else if (b['type'] == 'tool_use') {
+          calls.add(
+            LlmToolCall(
+              id: (b['id'] as String?) ?? 'tool_${calls.length}',
+              name: (b['name'] as String?) ?? '',
+              rawArguments: jsonEncode(b['input'] ?? const {}),
+            ),
+          );
+        }
+      }
+      final usage = map['usage'] as Map<String, dynamic>?;
+      return LlmResponse(
+        content: textBuf.toString(),
+        thinking: thinkingBuf.toString(),
+        toolCalls: calls,
+        finishReason: (map['stop_reason'] as String?) ?? 'end_turn',
+        promptTokens: (usage?['input_tokens'] as num?)?.toInt() ?? 0,
+        completionTokens: (usage?['output_tokens'] as num?)?.toInt() ?? 0,
+      );
     }
-    final map = jsonDecode(res.body) as Map<String, dynamic>;
-    final blocks = (map['content'] as List<dynamic>?) ?? const [];
+
+    // Anthropic SSE streaming
+    final req = http.Request('POST', uri);
+    req.headers.addAll(headers);
+    req.body = jsonEncode(body);
+
+    final streamed = await _http.send(req).timeout(const Duration(seconds: 90));
+    if (streamed.statusCode >= 300) {
+      final errBody = await streamed.stream.bytesToString();
+      throw Exception('Anthropic HTTP ${streamed.statusCode}: $errBody');
+    }
+
     final textBuf = StringBuffer();
-    final calls = <LlmToolCall>[];
-    for (final b in blocks.whereType<Map>()) {
-      if (b['type'] == 'text') {
-        final t = (b['text'] as String?) ?? '';
-        textBuf.write(t);
-        onDelta?.call(LlmStreamDelta(textDelta: t));
-      } else if (b['type'] == 'tool_use') {
-        calls.add(
-          LlmToolCall(
-            id: (b['id'] as String?) ?? 'tool_${calls.length}',
-            name: (b['name'] as String?) ?? '',
-            rawArguments: jsonEncode(b['input'] ?? const {}),
-          ),
-        );
+    final thinkingBuf = StringBuffer();
+    final toolBlocks = <int, ({String id, String name, StringBuffer args})>{};
+    var finishReason = 'end_turn';
+    var promptTokens = 0;
+    var completionTokens = 0;
+
+    final lineStream = streamed.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+
+    await for (final line in lineStream) {
+      if (isCancelled != null && isCancelled()) {
+        throw Exception('Cancelled by user');
+      }
+      final trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      final data = trimmed.substring(5).trim();
+      if (data.isEmpty || data == '[DONE]') continue;
+
+      Map<String, dynamic> event;
+      try {
+        event = jsonDecode(data) as Map<String, dynamic>;
+      } catch (_) {
+        continue;
+      }
+
+      final type = event['type'] as String?;
+      if (type == 'message_start') {
+        final msg = event['message'] as Map<String, dynamic>?;
+        final usage = msg?['usage'] as Map<String, dynamic>?;
+        promptTokens = (usage?['input_tokens'] as num?)?.toInt() ?? promptTokens;
+      } else if (type == 'content_block_start') {
+        final idx = (event['index'] as num?)?.toInt() ?? 0;
+        final block = event['content_block'] as Map<String, dynamic>?;
+        if (block != null && block['type'] == 'tool_use') {
+          toolBlocks[idx] = (
+            id: (block['id'] as String?) ?? 'tool_$idx',
+            name: (block['name'] as String?) ?? '',
+            args: StringBuffer(),
+          );
+        }
+      } else if (type == 'content_block_delta') {
+        final idx = (event['index'] as num?)?.toInt() ?? 0;
+        final delta = event['delta'] as Map<String, dynamic>?;
+        if (delta == null) continue;
+        final deltaType = delta['type'] as String?;
+        if (deltaType == 'text_delta') {
+          final t = (delta['text'] as String?) ?? '';
+          textBuf.write(t);
+          onDelta?.call(LlmStreamDelta(textDelta: t));
+        } else if (deltaType == 'thinking_delta') {
+          final th = (delta['thinking'] as String?) ?? '';
+          thinkingBuf.write(th);
+          onDelta?.call(LlmStreamDelta(thinkingDelta: th));
+        } else if (deltaType == 'input_json_delta') {
+          final partial = (delta['partial_json'] as String?) ?? '';
+          final existing = toolBlocks[idx];
+          if (existing != null) {
+            existing.args.write(partial);
+            onDelta?.call(
+              LlmStreamDelta(
+                activeToolName: existing.name,
+                toolArgsSoFar: existing.args.toString(),
+              ),
+            );
+          }
+        }
+      } else if (type == 'message_delta') {
+        final delta = event['delta'] as Map<String, dynamic>?;
+        if (delta?['stop_reason'] is String) {
+          finishReason = delta!['stop_reason'] as String;
+        }
+        final usage = event['usage'] as Map<String, dynamic>?;
+        completionTokens =
+            (usage?['output_tokens'] as num?)?.toInt() ?? completionTokens;
+      } else if (type == 'message_stop') {
+        break;
       }
     }
-    final usage = map['usage'] as Map<String, dynamic>?;
+
+    final sortedIdx = toolBlocks.keys.toList()..sort();
+    final calls = sortedIdx.map((idx) {
+      final tb = toolBlocks[idx]!;
+      return LlmToolCall(
+        id: tb.id,
+        name: tb.name,
+        rawArguments: tb.args.isEmpty ? '{}' : tb.args.toString(),
+      );
+    }).toList();
+
     return LlmResponse(
       content: textBuf.toString(),
+      thinking: thinkingBuf.toString(),
       toolCalls: calls,
-      finishReason: (map['stop_reason'] as String?) ?? 'end_turn',
-      promptTokens: (usage?['input_tokens'] as num?)?.toInt() ?? 0,
-      completionTokens: (usage?['output_tokens'] as num?)?.toInt() ?? 0,
+      finishReason: finishReason,
+      promptTokens: promptTokens,
+      completionTokens: completionTokens,
     );
   }
 
