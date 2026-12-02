@@ -402,18 +402,16 @@ class HomeScreen extends ConsumerWidget {
                       onChanged: (val) async {
                         if (val == null) return;
                         if (val == ProjectTemplate.zipImport) {
-                          final picked = await FilePicker.pickFiles(
+                          final pf = await FilePicker.pickFile(
                             type: FileType.custom,
                             allowedExtensions: const ['zip'],
                           );
-                          if (picked != null &&
-                              picked.files.single.path != null) {
-                            final bytes = await File(picked.files.single.path!)
-                                .readAsBytes();
+                          if (pf != null && pf.path != null) {
+                            final bytes = await File(pf.path!).readAsBytes();
                             setModalState(() {
                               selected = val;
                               zipBytes = bytes;
-                              zipName = picked.files.single.name;
+                              zipName = pf.name;
                             });
                             return;
                           }
