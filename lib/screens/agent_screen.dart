@@ -67,7 +67,7 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(allowMultiple: false);
+    final result = await FilePicker.pickFiles(allowMultiple: false);
     if (result == null || result.files.single.path == null) return;
     final pf = result.files.single;
     final file = File(pf.path!);

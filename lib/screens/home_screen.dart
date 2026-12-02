@@ -402,7 +402,7 @@ class HomeScreen extends ConsumerWidget {
                       onChanged: (val) async {
                         if (val == null) return;
                         if (val == ProjectTemplate.zipImport) {
-                          final picked = await FilePicker.platform.pickFiles(
+                          final picked = await FilePicker.pickFiles(
                             type: FileType.custom,
                             allowedExtensions: const ['zip'],
                           );

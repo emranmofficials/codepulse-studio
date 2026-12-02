@@ -44,7 +44,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   Future<void> _importFile() async {
     final proj = ref.read(workspaceProvider).activeProject;
     if (proj == null) return;
-    final picked = await FilePicker.platform.pickFiles(allowMultiple: true);
+    final picked = await FilePicker.pickFiles(allowMultiple: true);
     if (picked == null) return;
     final fs = ref.read(sandboxedFsProvider);
     for (final pf in picked.files) {
