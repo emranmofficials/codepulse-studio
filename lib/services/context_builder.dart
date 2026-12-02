@@ -106,7 +106,7 @@ Rules:
   List<Map<String, Object?>> _compactOlderTurns(
     List<Map<String, Object?>> turns,
   ) {
-    final keepRecent = 4;
+    const keepRecent = 4;
     final cutoff = turns.length - keepRecent;
     final compacted = <Map<String, Object?>>[];
 

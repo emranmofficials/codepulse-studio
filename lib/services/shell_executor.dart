@@ -125,35 +125,35 @@ class ShellExecutor {
           return ShellCommandResult(output: content, exitCode: 0);
 
         case 'head':
-          return _headOrTail(projectRoot, args, isHead: true);
+          return await _headOrTail(projectRoot, args, isHead: true);
 
         case 'tail':
-          return _headOrTail(projectRoot, args, isHead: false);
+          return await _headOrTail(projectRoot, args, isHead: false);
 
         case 'wc':
-          return _wordCount(projectRoot, args);
+          return await _wordCount(projectRoot, args);
 
         case 'grep':
-          return _grep(projectRoot, args);
+          return await _grep(projectRoot, args);
 
         case 'find':
-          return _find(projectRoot, args);
+          return await _find(projectRoot, args);
 
         case 'validate':
         case 'lint':
-          return _validateAll(projectRoot);
+          return await _validateAll(projectRoot);
 
         case 'check-html':
-          return _checkHtml(projectRoot);
+          return await _checkHtml(projectRoot);
 
         case 'check-css':
-          return _checkCss(projectRoot);
+          return await _checkCss(projectRoot);
 
         case 'check-js':
-          return _checkJs(projectRoot);
+          return await _checkJs(projectRoot);
 
         case 'check-json':
-          return _checkJson(projectRoot);
+          return await _checkJson(projectRoot);
 
         default:
           return ShellCommandResult(
