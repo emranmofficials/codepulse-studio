@@ -318,13 +318,13 @@ class CliAgentsService {
       }
       sw.stop();
       _inspector?.record(
-        category: 'CLI-Bridge',
+        source: 'CLI-Bridge',
         method: method,
         url: url,
         statusCode: res.statusCode,
         durationMs: sw.elapsedMilliseconds,
-        requestHeaders: headers,
-        requestBody: encoded,
+        headers: headers,
+        requestBody: encoded ?? '',
         responseBody: res.body,
       );
       if (res.body.trim().isEmpty) return {'status_code': res.statusCode};

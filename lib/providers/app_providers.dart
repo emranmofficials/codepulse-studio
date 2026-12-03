@@ -1439,11 +1439,11 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     state = state.copyWith(
       telemetry: state.telemetry.copyWith(
         isRunning: true,
-        statusLabel: 'Running ${agent.title}…',
+        phase: 'Running ${agent.title}…',
       ),
     );
     addActivityLog(
-      AgentActivityLog(
+      ActivityLogEntry(
         id: _uuid.v4(),
         timestamp: DateTime.now(),
         category: agent.id.toUpperCase(),
@@ -1528,10 +1528,7 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
         messages: state.messages
             .map((m) => m.id == assistantId ? finalMsg : m)
             .toList(),
-        telemetry: state.telemetry.copyWith(
-          isRunning: false,
-          statusLabel: 'Idle',
-        ),
+        telemetry: state.telemetry.copyWith(isRunning: false, phase: 'Idle'),
         clearPendingApproval: true,
       );
       await _db.upsertMessage(finalMsg);
@@ -1544,11 +1541,11 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
         role: MessageRole.assistant,
         content: 'CLI Agent (${agent.title}) failed: $errText',
         createdAt: assistantCreatedAt,
-        status: MessageStatus.incomplete,
+        status: MessageStatus.failed,
         errorDetail: errText,
       );
       addActivityLog(
-        AgentActivityLog(
+        ActivityLogEntry(
           id: _uuid.v4(),
           timestamp: DateTime.now(),
           category: agent.id.toUpperCase(),
@@ -1561,10 +1558,7 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
         messages: state.messages
             .map((m) => m.id == assistantId ? errMsg : m)
             .toList(),
-        telemetry: state.telemetry.copyWith(
-          isRunning: false,
-          statusLabel: 'Error',
-        ),
+        telemetry: state.telemetry.copyWith(isRunning: false, phase: 'Error'),
         clearPendingApproval: true,
       );
       await _db.upsertMessage(errMsg);
