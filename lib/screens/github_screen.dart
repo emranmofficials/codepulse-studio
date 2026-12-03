@@ -190,7 +190,7 @@ class _GitHubScreenState extends ConsumerState<GitHubScreen>
       text: repos.isNotEmpty ? repos.first.defaultBranch : 'main',
     );
     final msgCtrl = TextEditingController(
-      text: 'Update workspace from CodePulse Studio',
+      text: 'Update workspace from CodePulse',
     );
 
     await showDialog<void>(
@@ -239,7 +239,7 @@ class _GitHubScreenState extends ConsumerState<GitHubScreen>
                           ? 'main'
                           : branchCtrl.text.trim(),
                       commitMessage: msgCtrl.text.trim().isEmpty
-                          ? 'Update from CodePulse Studio'
+                          ? 'Update from CodePulse'
                           : msgCtrl.text.trim(),
                     );
                 if (!mounted) return;

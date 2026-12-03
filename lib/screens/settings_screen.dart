@@ -48,7 +48,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       } else {
         final v = _installedVersion?.versionName ?? '1.0.0';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('CodePulse Studio is up to date (v$v).')),
+          SnackBar(content: Text('CodePulse is up to date (v$v).')),
         );
       }
     } catch (e) {

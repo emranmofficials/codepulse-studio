@@ -1,16 +1,16 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../models/provider_models.dart';
 import 'network_inspector.dart';
 
 /// MCP (Model Context Protocol) client supporting Streamable HTTP SSE
 /// and Legacy HTTP + SSE discovery & tool invocation.
 class McpClient {
-  McpClient({
-    http.Client? httpClient,
-    NetworkInspectorService? inspector,
-  })  : _http = httpClient ?? http.Client(),
-        _inspector = inspector;
+  McpClient({http.Client? httpClient, NetworkInspectorService? inspector})
+    : _http = httpClient ?? http.Client(),
+      _inspector = inspector;
 
   final http.Client _http;
   final NetworkInspectorService? _inspector;
@@ -34,7 +34,7 @@ class McpClient {
       params: {
         'protocolVersion': '2024-11-05',
         'capabilities': <String, Object?>{},
-        'clientInfo': {'name': 'CodePulse Studio', 'version': '1.0.0'},
+        'clientInfo': {'name': 'CodePulse', 'version': '1.0.0'},
       },
       id: 1,
     );
@@ -77,10 +77,7 @@ class McpClient {
       endpointUrl: server.endpointUrl,
       headers: headers,
       method: 'tools/call',
-      params: {
-        'name': toolName,
-        'arguments': arguments,
-      },
+      params: {'name': toolName, 'arguments': arguments},
       id: DateTime.now().millisecondsSinceEpoch,
     );
 

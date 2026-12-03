@@ -107,7 +107,7 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
     );
 
     return MaterialApp.router(
-      title: 'CodePulse Studio',
+      title: 'CodePulse',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.buildTheme(lightPreset),
       darkTheme: AppTheme.buildTheme(darkPreset),
@@ -120,7 +120,7 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
               child: FilledButton.icon(
                 onPressed: _authenticate,
                 icon: const Icon(Icons.fingerprint_rounded),
-                label: const Text('Unlock CodePulse Studio'),
+                label: const Text('Unlock CodePulse'),
               ),
             ),
           );
@@ -134,7 +134,7 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
     try {
       final auth = LocalAuthentication();
       final ok = await auth.authenticate(
-        localizedReason: 'Unlock CodePulse Studio workspace',
+        localizedReason: 'Unlock CodePulse workspace',
       );
       if (mounted) {
         setState(() => _unlocked = ok);

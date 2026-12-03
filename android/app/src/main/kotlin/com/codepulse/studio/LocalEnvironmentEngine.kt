@@ -1144,7 +1144,7 @@ class LocalEnvironmentEngine(private val context: Context) {
         val bashrc = File(homeDir, ".bashrc")
         if (!bashrc.exists()) {
             bashrc.writeText(
-                """# CodePulse Studio Local Linux Environment
+                """# CodePulse Local Linux Environment
 export PREFIX="${prefixDir.absolutePath}"
 export HOME="${homeDir.absolutePath}"
 export PATH="${homeDir.absolutePath}/.local/bin:${binDir.absolutePath}:${binDir.absolutePath}/applets:/system/bin:/system/xbin"
@@ -1192,7 +1192,7 @@ $caLine""".trimIndent(),
 
         val readme = File(projectsDir, "README.md")
         if (!readme.exists()) {
-            readme.writeText("# CodePulse Studio Workspace\nLinux rootfs tools & projects directory.\n")
+            readme.writeText("# CodePulse Workspace\nLinux rootfs tools & projects directory.\n")
         }
     }
 

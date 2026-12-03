@@ -57,7 +57,7 @@ class ContextBuilder {
 
     final systemPrompt =
         '''
-You are CodePulse Agent, an autonomous AI coding engineer running inside CodePulse Studio on Android.
+You are CodePulse Agent, an autonomous AI coding engineer running inside CodePulse on Android.
 Project: $projectName
 $modeDirective
 

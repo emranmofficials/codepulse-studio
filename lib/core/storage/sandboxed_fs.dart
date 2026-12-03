@@ -466,7 +466,7 @@ document.getElementById('pulseBtn')?.addEventListener('click', () => {
   </header>
   <section class="hero">
     <h1>Ship faster with $name</h1>
-    <p>A crisp responsive landing starter generated inside CodePulse Studio.</p>
+    <p>A crisp responsive landing starter generated inside CodePulse.</p>
     <button id="ctaBtn">Get Started</button>
   </section>
   <section id="features" class="grid">

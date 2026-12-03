@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
+
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
@@ -124,9 +126,9 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                 if (ctx.mounted) Navigator.of(ctx).pop();
               } catch (e) {
                 if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text('Import failed: $e')),
-                  );
+                  ScaffoldMessenger.of(
+                    ctx,
+                  ).showSnackBar(SnackBar(content: Text('Import failed: $e')));
                 }
               }
             },
@@ -203,7 +205,9 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
               ListTile(
                 leading: const Icon(Icons.add_photo_alternate_outlined),
                 title: const Text('Attach Image (Photo Picker)'),
-                subtitle: const Text('Zero-permission screenshot / UI reference'),
+                subtitle: const Text(
+                  'Zero-permission screenshot / UI reference',
+                ),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   _pickImage();
@@ -255,22 +259,27 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activeProject =
-        ref.watch(workspaceProvider.select((s) => s.activeProject));
-    final activeSession =
-        ref.watch(workspaceProvider.select((s) => s.activeSession));
-    final activeProvider =
-        ref.watch(providersProvider.select((p) => p.activeProvider));
-    final messages =
-        ref.watch(agentSessionProvider.select((s) => s.messages));
+    final activeProject = ref.watch(
+      workspaceProvider.select((s) => s.activeProject),
+    );
+    final activeSession = ref.watch(
+      workspaceProvider.select((s) => s.activeSession),
+    );
+    final activeProvider = ref.watch(
+      providersProvider.select((p) => p.activeProvider),
+    );
+    final messages = ref.watch(agentSessionProvider.select((s) => s.messages));
     final todos = ref.watch(agentSessionProvider.select((s) => s.todos));
     final mode = ref.watch(agentSessionProvider.select((s) => s.mode));
-    final telemetry =
-        ref.watch(agentSessionProvider.select((s) => s.telemetry));
-    final queuedCount =
-        ref.watch(agentSessionProvider.select((s) => s.queuedPrompts.length));
-    final pendingApproval =
-        ref.watch(agentSessionProvider.select((s) => s.pendingApproval));
+    final telemetry = ref.watch(
+      agentSessionProvider.select((s) => s.telemetry),
+    );
+    final queuedCount = ref.watch(
+      agentSessionProvider.select((s) => s.queuedPrompts.length),
+    );
+    final pendingApproval = ref.watch(
+      agentSessionProvider.select((s) => s.pendingApproval),
+    );
 
     final scheme = Theme.of(context).colorScheme;
     final pulse = context.pulseColors;
@@ -300,7 +309,7 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                   children: [
                     Flexible(
                       child: Text(
-                        activeProject?.name ?? 'CodePulse Studio',
+                        activeProject?.name ?? 'CodePulse',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.titleMedium?.copyWith(
@@ -360,8 +369,8 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
             onPressed: activeProject == null
                 ? null
                 : () => ref
-                    .read(workspaceProvider.notifier)
-                    .createSession(activeProject.id),
+                      .read(workspaceProvider.notifier)
+                      .createSession(activeProject.id),
             icon: const Icon(Icons.edit_square, size: 20),
           ),
           PopupMenuButton<String>(
@@ -416,10 +425,7 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                   activeSession?.isPinned == true ? 'Unpin Chat' : 'Pin Chat',
                 ),
               ),
-              const PopupMenuItem(
-                value: 'fork',
-                child: Text('Fork Chat'),
-              ),
+              const PopupMenuItem(value: 'fork', child: Text('Fork Chat')),
               const PopupMenuItem(
                 value: 'prompt',
                 child: Text('Custom System Prompt…'),
@@ -537,7 +543,7 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
           Expanded(
             child: messages.isEmpty
                 ? _EmptyAgentWelcome(
-                    projectName: activeProject?.name ?? 'CodePulse Studio',
+                    projectName: activeProject?.name ?? 'CodePulse',
                     onQuickPrompt: (p) {
                       _promptCtrl.text = p;
                     },
@@ -852,10 +858,7 @@ class _AntiGemMessageRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                message.content,
-                style: textTheme.bodyLarge,
-              ),
+              Text(message.content, style: textTheme.bodyLarge),
               if (message.attachments.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Wrap(
@@ -887,9 +890,7 @@ class _AntiGemMessageRow extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 'CodePulse',
-                style: textTheme.labelLarge?.copyWith(
-                  color: scheme.onSurface,
-                ),
+                style: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
               ),
               const Spacer(),
               if (message.status == MessageStatus.running)
@@ -962,10 +963,8 @@ class _AntiGemMessageRow extends StatelessWidget {
           for (final card in message.fileCards)
             InlineFileCard(
               card: card,
-              onEdit: () => context.push(
-                AppRoutes.editor,
-                extra: card.relativePath,
-              ),
+              onEdit: () =>
+                  context.push(AppRoutes.editor, extra: card.relativePath),
               onPreview: () => context.push(AppRoutes.preview),
               onDiff: () => context.push(
                 AppRoutes.diff,

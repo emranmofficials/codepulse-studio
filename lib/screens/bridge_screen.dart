@@ -224,7 +224,7 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                   const SizedBox(height: 6),
                   Text(
                     engine.bundled
-                        ? 'Native Android Go binary (${engine.binaryPath}) runs locally inside CodePulse Studio.'
+                        ? 'Native Android Go binary (${engine.binaryPath}) runs locally inside CodePulse.'
                         : 'Binary path not detected on this runtime (${engine.error ?? 'non-Android or debug desktop'}).',
                     style: textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,

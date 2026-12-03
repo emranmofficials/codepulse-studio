@@ -40,7 +40,7 @@ class AppShell extends ConsumerWidget {
         final shouldExit = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Exit CodePulse Studio?'),
+            title: const Text('Exit CodePulse?'),
             content: const Text(
               'Your projects and sessions are saved automatically.',
             ),

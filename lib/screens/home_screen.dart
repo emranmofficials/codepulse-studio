@@ -1,9 +1,11 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/project_models.dart';
@@ -18,14 +20,18 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loading = ref.watch(workspaceProvider.select((s) => s.loading));
     final projects = ref.watch(workspaceProvider.select((s) => s.projects));
-    final sessionsMap =
-        ref.watch(workspaceProvider.select((s) => s.sessionsByProject));
-    final activeProjectId =
-        ref.watch(workspaceProvider.select((s) => s.activeProjectId));
-    final activeSessionId =
-        ref.watch(workspaceProvider.select((s) => s.activeSessionId));
-    final activeProvider =
-        ref.watch(providersProvider.select((p) => p.activeProvider));
+    final sessionsMap = ref.watch(
+      workspaceProvider.select((s) => s.sessionsByProject),
+    );
+    final activeProjectId = ref.watch(
+      workspaceProvider.select((s) => s.activeProjectId),
+    );
+    final activeSessionId = ref.watch(
+      workspaceProvider.select((s) => s.activeSessionId),
+    );
+    final activeProvider = ref.watch(
+      providersProvider.select((p) => p.activeProvider),
+    );
 
     final scheme = Theme.of(context).colorScheme;
     final pulse = context.pulseColors;
@@ -46,7 +52,7 @@ class HomeScreen extends ConsumerWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('CodePulse Studio'),
+            const Text('CodePulse'),
             Text(
               '${activeProvider.name} · ${activeProvider.selectedModel}',
               style: pulse.monoStyle(context, color: pulse.cyanTelemetry),
@@ -76,255 +82,250 @@ class HomeScreen extends ConsumerWidget {
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : projects.isEmpty
-              ? Center(
-                  child: Text(
-                    'No projects yet. Tap New Project to begin.',
-                    style: textTheme.bodyLarge,
+          ? Center(
+              child: Text(
+                'No projects yet. Tap New Project to begin.',
+                style: textTheme.bodyLarge,
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              itemCount: projects.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        Text(
+                          'All Projects (${projects.length})',
+                          style: textTheme.titleMedium,
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: () => context.go(AppRoutes.agent),
+                          icon: const Icon(Icons.auto_awesome, size: 18),
+                          label: const Text('Open Agent'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                final proj = projects[index - 1];
+                final sessions = sessionsMap[proj.id] ?? const [];
+                final isCurrent = proj.id == activeProjectId;
+                final updated = DateFormat('MMM d, HH:mm')
+                    .format(proj.updatedAt);
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: isCurrent ? scheme.primary : scheme.outlineVariant,
+                      width: isCurrent ? 1.5 : 1,
+                    ),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                  itemCount: projects.length + 1,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Row(
-                          children: [
-                            Text(
-                              'All Projects (${projects.length})',
-                              style: textTheme.titleMedium,
-                            ),
-                            const Spacer(),
-                            TextButton.icon(
-                              onPressed: () => context.go(AppRoutes.agent),
-                              icon: const Icon(Icons.auto_awesome, size: 18),
-                              label: const Text('Open Agent'),
-                            ),
-                          ],
-                        ),
-                      );
-                    }
-
-                    final proj = projects[index - 1];
-                    final sessions = sessionsMap[proj.id] ?? const [];
-                    final isCurrent = proj.id == activeProjectId;
-                    final updated =
-                        DateFormat('MMM d, HH:mm').format(proj.updatedAt);
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
+                  child: Column(
+                    children: [
+                      InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: isCurrent
-                              ? scheme.primary
-                              : scheme.outlineVariant,
-                          width: isCurrent ? 1.5 : 1,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () => ref
-                                .read(workspaceProvider.notifier)
-                                .toggleProjectExpanded(proj.id),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: isCurrent
-                                          ? scheme.primaryContainer
-                                          : scheme.surfaceContainerHigh,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Icon(
-                                      Icons.terminal_rounded,
-                                      color: isCurrent
-                                          ? scheme.primary
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                proj.name,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: textTheme.titleMedium,
-                                              ),
-                                            ),
-                                            if (isCurrent)
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color:
-                                                      scheme.secondaryContainer,
-                                                  borderRadius:
-                                                      BorderRadius.circular(99),
-                                                ),
-                                                child: Text(
-                                                  'Active',
-                                                  style: textTheme.labelSmall
-                                                      ?.copyWith(
-                                                    color: pulse.emeraldSuccess,
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${sessions.length} session(s) · $updated',
-                                          style: textTheme.bodySmall?.copyWith(
-                                            color: scheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Delete project',
-                                    onPressed: () =>
-                                        _confirmDeleteProject(context, ref, proj),
-                                    icon: Icon(
-                                      Icons.delete_outline,
-                                      color: scheme.onSurfaceVariant,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  Icon(
-                                    proj.isExpanded
-                                        ? Icons.expand_less
-                                        : Icons.expand_more,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (proj.isExpanded) ...[
-                            const Divider(height: 1),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    'Chat Sessions',
-                                    style: textTheme.labelMedium?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  TextButton.icon(
-                                    onPressed: () async {
-                                      await ref
-                                          .read(workspaceProvider.notifier)
-                                          .createSession(proj.id);
-                                      if (context.mounted) {
-                                        context.go(AppRoutes.agent);
-                                      }
-                                    },
-                                    icon: const Icon(Icons.add, size: 16),
-                                    label: const Text('New Session'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            for (final sess in sessions)
-                              ListTile(
-                                dense: true,
-                                leading: Icon(
-                                  Icons.chat_bubble_outline_rounded,
-                                  size: 18,
-                                  color: sess.id == activeSessionId
-                                      ? pulse.emeraldSuccess
+                        onTap: () => ref
+                            .read(workspaceProvider.notifier)
+                            .toggleProjectExpanded(proj.id),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: isCurrent
+                                      ? scheme.primaryContainer
+                                      : scheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.terminal_rounded,
+                                  color: isCurrent
+                                      ? scheme.primary
                                       : scheme.onSurfaceVariant,
                                 ),
-                                title: Text(sess.title),
-                                subtitle: Text(
-                                  'Mode: ${sess.mode.label}',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            proj.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: textTheme.titleMedium,
+                                          ),
+                                        ),
+                                        if (isCurrent)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: scheme.secondaryContainer,
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                            ),
+                                            child: Text(
+                                              'Active',
+                                              style: textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    color: pulse.emeraldSuccess,
+                                                  ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${sessions.length} session(s) · $updated',
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                trailing: IconButton(
-                                  tooltip: 'Delete session',
-                                  onPressed: () => ref
-                                      .read(workspaceProvider.notifier)
-                                      .deleteSession(proj.id, sess.id),
-                                  icon: const Icon(Icons.close, size: 16),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete project',
+                                onPressed: () =>
+                                    _confirmDeleteProject(context, ref, proj),
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  color: scheme.onSurfaceVariant,
+                                  size: 20,
                                 ),
-                                onTap: () async {
+                              ),
+                              Icon(
+                                proj.isExpanded
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (proj.isExpanded) ...[
+                        const Divider(height: 1),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Chat Sessions',
+                                style: textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () async {
                                   await ref
                                       .read(workspaceProvider.notifier)
-                                      .selectProjectAndSession(
-                                        proj.id,
-                                        sessionId: sess.id,
-                                      );
+                                      .createSession(proj.id);
                                   if (context.mounted) {
                                     context.go(AppRoutes.agent);
                                   }
                                 },
+                                icon: const Icon(Icons.add, size: 16),
+                                label: const Text('New Session'),
                               ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: () async {
-                                        await ref
-                                            .read(workspaceProvider.notifier)
-                                            .selectProjectAndSession(proj.id);
-                                        if (context.mounted) {
-                                          context.go(AppRoutes.files);
-                                        }
-                                      },
-                                      icon: const Icon(Icons.folder_open, size: 16),
-                                      label: const Text('Files'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: FilledButton.tonalIcon(
-                                      onPressed: () async {
-                                        await ref
-                                            .read(workspaceProvider.notifier)
-                                            .selectProjectAndSession(proj.id);
-                                        if (context.mounted) {
-                                          context.push(AppRoutes.preview);
-                                        }
-                                      },
-                                      icon: const Icon(Icons.play_arrow, size: 18),
-                                      label: const Text('Preview'),
-                                    ),
-                                  ),
-                                ],
+                            ],
+                          ),
+                        ),
+                        for (final sess in sessions)
+                          ListTile(
+                            dense: true,
+                            leading: Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 18,
+                              color: sess.id == activeSessionId
+                                  ? pulse.emeraldSuccess
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            title: Text(sess.title),
+                            subtitle: Text(
+                              'Mode: ${sess.mode.label}',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                            trailing: IconButton(
+                              tooltip: 'Delete session',
+                              onPressed: () => ref
+                                  .read(workspaceProvider.notifier)
+                                  .deleteSession(proj.id, sess.id),
+                              icon: const Icon(Icons.close, size: 16),
+                            ),
+                            onTap: () async {
+                              await ref
+                                  .read(workspaceProvider.notifier)
+                                  .selectProjectAndSession(
+                                    proj.id,
+                                    sessionId: sess.id,
+                                  );
+                              if (context.mounted) {
+                                context.go(AppRoutes.agent);
+                              }
+                            },
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () async {
+                                    await ref
+                                        .read(workspaceProvider.notifier)
+                                        .selectProjectAndSession(proj.id);
+                                    if (context.mounted) {
+                                      context.go(AppRoutes.files);
+                                    }
+                                  },
+                                  icon: const Icon(Icons.folder_open, size: 16),
+                                  label: const Text('Files'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton.tonalIcon(
+                                  onPressed: () async {
+                                    await ref
+                                        .read(workspaceProvider.notifier)
+                                        .selectProjectAndSession(proj.id);
+                                    if (context.mounted) {
+                                      context.push(AppRoutes.preview);
+                                    }
+                                  },
+                                  icon: const Icon(Icons.play_arrow, size: 18),
+                                  label: const Text('Preview'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
     );
   }
 
@@ -436,7 +437,9 @@ class HomeScreen extends ConsumerWidget {
                             ? selected.label
                             : nameCtrl.text.trim();
                         Navigator.of(ctx).pop();
-                        await ref.read(workspaceProvider.notifier).createProject(
+                        await ref
+                            .read(workspaceProvider.notifier)
+                            .createProject(
                               name: name,
                               template: selected,
                               zipBytes: zipBytes,

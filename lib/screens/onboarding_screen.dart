@@ -148,7 +148,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ) = switch (_step) {
       0 => (
         Icons.auto_awesome_rounded,
-        'Welcome to CodePulse Studio',
+        'Welcome to CodePulse',
         'AntiGem-inspired mobile IDE workflow with 108+ AI providers, local Go engine, Browser DevTools & Termux support.',
         'Continue',
         'You can change themes, providers & environment anytime in Settings.',

@@ -699,7 +699,7 @@ class _LinuxEnvScreenState extends ConsumerState<LinuxEnvScreen> {
                       style: TextStyle(color: scheme.error),
                     ),
                     subtitle: const Text(
-                      'Frees all rootfs disk space inside CodePulse Studio',
+                      'Frees all rootfs disk space inside CodePulse',
                     ),
                     onTap: () => _confirmReset(wipeHome: true),
                   ),
