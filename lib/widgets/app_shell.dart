@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
@@ -40,8 +41,9 @@ class AppShell extends ConsumerWidget {
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Exit CodePulse Studio?'),
-            content:
-                const Text('Your projects and sessions are saved automatically.'),
+            content: const Text(
+              'Your projects and sessions are saved automatically.',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
@@ -259,7 +261,9 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                             .read(workspaceProvider.notifier)
                             .exportSessionJson(session.id);
                         if (exported != null && mounted) {
-                          await Clipboard.setData(ClipboardData(text: exported));
+                          await Clipboard.setData(
+                            ClipboardData(text: exported),
+                          );
                           if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
@@ -296,7 +300,11 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
     );
   }
 
-  Widget _buildSessionTile(AgentSession sess, String? subtitleLabel, String? activeSessionId) {
+  Widget _buildSessionTile(
+    AgentSession sess,
+    String? subtitleLabel,
+    String? activeSessionId,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final selected = sess.id == activeSessionId;
@@ -310,8 +318,8 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
         sess.isPinned
             ? Icons.push_pin_rounded
             : (sess.parentSessionId != null
-                ? Icons.fork_right_rounded
-                : Icons.chat_bubble_outline_rounded),
+                  ? Icons.fork_right_rounded
+                  : Icons.chat_bubble_outline_rounded),
         size: 15,
         color: selected ? scheme.primary : scheme.onSurfaceVariant,
       ),
@@ -340,10 +348,9 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
       ),
       onLongPress: () => _showChatActionsSheet(sess),
       onTap: () async {
-        await ref.read(workspaceProvider.notifier).selectProjectAndSession(
-              sess.projectId,
-              sessionId: sess.id,
-            );
+        await ref
+            .read(workspaceProvider.notifier)
+            .selectProjectAndSession(sess.projectId, sessionId: sess.id);
         if (mounted) {
           _closeIfDrawer(context);
           widget.navigationShell.goBranch(1);
@@ -355,20 +362,25 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
   @override
   Widget build(BuildContext context) {
     final projects = ref.watch(workspaceProvider.select((s) => s.projects));
-    final sessionsMap =
-        ref.watch(workspaceProvider.select((s) => s.sessionsByProject));
-    final activeProject =
-        ref.watch(workspaceProvider.select((s) => s.activeProject));
-    final activeSessionId =
-        ref.watch(workspaceProvider.select((s) => s.activeSessionId));
-    final activeProvider =
-        ref.watch(providersProvider.select((p) => p.activeProvider));
-    final themeMode =
-        ref.watch(appSettingsProvider.select((s) => s.themeMode));
-    final groupByWorkspace =
-        ref.watch(appSettingsProvider.select((s) => s.groupByWorkspace));
-    final showArchived =
-        ref.watch(appSettingsProvider.select((s) => s.showArchivedChats));
+    final sessionsMap = ref.watch(
+      workspaceProvider.select((s) => s.sessionsByProject),
+    );
+    final activeProject = ref.watch(
+      workspaceProvider.select((s) => s.activeProject),
+    );
+    final activeSessionId = ref.watch(
+      workspaceProvider.select((s) => s.activeSessionId),
+    );
+    final activeProvider = ref.watch(
+      providersProvider.select((p) => p.activeProvider),
+    );
+    final themeMode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
+    final groupByWorkspace = ref.watch(
+      appSettingsProvider.select((s) => s.groupByWorkspace),
+    );
+    final showArchived = ref.watch(
+      appSettingsProvider.select((s) => s.showArchivedChats),
+    );
 
     final scheme = Theme.of(context).colorScheme;
     final pulse = context.pulseColors;
@@ -552,15 +564,16 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                     itemBuilder: (context, index) {
                       final proj = projects[index];
                       final rawSessions = sessionsMap[proj.id] ?? const [];
-                      final sessions = rawSessions
-                          .where((s) => showArchived || !s.isArchived)
-                          .toList()
-                        ..sort((a, b) {
-                          if (a.isPinned != b.isPinned) {
-                            return a.isPinned ? -1 : 1;
-                          }
-                          return b.updatedAt.compareTo(a.updatedAt);
-                        });
+                      final sessions =
+                          rawSessions
+                              .where((s) => showArchived || !s.isArchived)
+                              .toList()
+                            ..sort((a, b) {
+                              if (a.isPinned != b.isPinned) {
+                                return a.isPinned ? -1 : 1;
+                              }
+                              return b.updatedAt.compareTo(a.updatedAt);
+                            });
                       final isActiveProj = proj.id == activeProject?.id;
 
                       return Column(
@@ -690,6 +703,15 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                   },
                 ),
                 _SidebarNavTile(
+                  icon: Icons.apps_rounded,
+                  label: 'Mini-Apps Studio',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.miniApps);
+                  },
+                ),
+                _SidebarNavTile(
                   icon: Icons.checklist_rtl_rounded,
                   label: 'Notes & To-Do',
                   selected: false,
@@ -718,7 +740,7 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                 ),
                 _SidebarNavTile(
                   icon: Icons.lan_outlined,
-                  label: 'AntiGem Bridge & SSH',
+                  label: 'Remote Server & SSH',
                   selected: false,
                   onTap: () {
                     _closeIfDrawer(context);
@@ -822,9 +844,7 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
 }
 
 class _DrawerRow {
-  const _DrawerRow.header(this.headerLabel)
-      : session = null,
-        subtitle = null;
+  const _DrawerRow.header(this.headerLabel) : session = null, subtitle = null;
 
   const _DrawerRow.session(this.session, this.subtitle) : headerLabel = null;
 
@@ -863,9 +883,9 @@ class _SidebarNavTile extends StatelessWidget {
       title: Text(
         label,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: selected ? scheme.primary : scheme.onSurface,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            ),
+          color: selected ? scheme.primary : scheme.onSurface,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+        ),
       ),
       onTap: onTap,
     );

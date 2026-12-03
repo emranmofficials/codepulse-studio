@@ -6,6 +6,7 @@ import 'package:codepulse_studio/services/agent_runtime.dart';
 import 'package:codepulse_studio/services/app_update_service.dart';
 import 'package:codepulse_studio/services/bridge_client.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
+import 'package:codepulse_studio/services/mini_app_manager.dart';
 import 'package:codepulse_studio/services/network_inspector.dart';
 import 'package:codepulse_studio/services/prompt_expander.dart';
 import 'package:codepulse_studio/services/provider_catalog.dart';
@@ -15,7 +16,10 @@ import 'package:codepulse_studio/services/tool_json_repairer.dart';
 void main() {
   group('ProviderCatalog', () {
     test('contains 105+ built-in AI providers', () {
-      expect(ProviderCatalog.builtInProviders.length, greaterThanOrEqualTo(105));
+      expect(
+        ProviderCatalog.builtInProviders.length,
+        greaterThanOrEqualTo(105),
+      );
     });
   });
 
@@ -63,13 +67,16 @@ void main() {
   });
 
   group('IntentClassifier', () {
-    test('classifies casual greetings as chat and build requests as coding', () {
-      expect(IntentClassifier.classify('hi'), PromptIntent.chat);
-      expect(
-        IntentClassifier.classify('create index.html with dark navbar'),
-        PromptIntent.coding,
-      );
-    });
+    test(
+      'classifies casual greetings as chat and build requests as coding',
+      () {
+        expect(IntentClassifier.classify('hi'), PromptIntent.chat);
+        expect(
+          IntentClassifier.classify('create index.html with dark navbar'),
+          PromptIntent.coding,
+        );
+      },
+    );
   });
 
   group('LlmClient multi-turn adapters', () {
@@ -106,21 +113,24 @@ void main() {
       },
     ];
 
-    test('buildGeminiContents maps vision, functionCall, and functionResponse', () {
-      final contents = LlmClient.buildGeminiContents(sampleTurns);
-      expect(contents.length, 3);
-      expect(contents[0]['role'], 'user');
-      final userParts = contents[0]['parts'] as List;
-      expect(userParts[1], contains('inline_data'));
+    test(
+      'buildGeminiContents maps vision, functionCall, and functionResponse',
+      () {
+        final contents = LlmClient.buildGeminiContents(sampleTurns);
+        expect(contents.length, 3);
+        expect(contents[0]['role'], 'user');
+        final userParts = contents[0]['parts'] as List;
+        expect(userParts[1], contains('inline_data'));
 
-      expect(contents[1]['role'], 'model');
-      final modelParts = contents[1]['parts'] as List;
-      expect((modelParts.first as Map)['functionCall'], isNotNull);
+        expect(contents[1]['role'], 'model');
+        final modelParts = contents[1]['parts'] as List;
+        expect((modelParts.first as Map)['functionCall'], isNotNull);
 
-      expect(contents[2]['role'], 'user');
-      final fnRespParts = contents[2]['parts'] as List;
-      expect((fnRespParts.first as Map)['functionResponse'], isNotNull);
-    });
+        expect(contents[2]['role'], 'user');
+        final fnRespParts = contents[2]['parts'] as List;
+        expect((fnRespParts.first as Map)['functionResponse'], isNotNull);
+      },
+    );
 
     test('buildAnthropicMessages maps vision, tool_use, and tool_result', () {
       final msgs = LlmClient.buildAnthropicMessages(sampleTurns);
@@ -155,20 +165,23 @@ void main() {
     }
     ''';
 
-    test('parses newer stable update and enforces min_supported_version_code', () {
-      final info = AppUpdateService.parseVersionJson(
-        rawJson: sampleJson,
-        currentVersionCode: 1,
-        currentVersionName: '1.0.0',
-        betaEnabled: false,
-      );
-      expect(info, isNotNull);
-      expect(info!.versionCode, 2);
-      expect(info.versionName, '1.1.0');
-      expect(info.isBeta, isFalse);
-      expect(info.isCritical, isTrue);
-      expect(info.changelog.length, 2);
-    });
+    test(
+      'parses newer stable update and enforces min_supported_version_code',
+      () {
+        final info = AppUpdateService.parseVersionJson(
+          rawJson: sampleJson,
+          currentVersionCode: 1,
+          currentVersionName: '1.0.0',
+          betaEnabled: false,
+        );
+        expect(info, isNotNull);
+        expect(info!.versionCode, 2);
+        expect(info.versionName, '1.1.0');
+        expect(info.isBeta, isFalse);
+        expect(info.isCritical, isTrue);
+        expect(info.changelog.length, 2);
+      },
+    );
 
     test('picks beta channel when betaEnabled is true and beta is newer', () {
       final info = AppUpdateService.parseVersionJson(
@@ -197,14 +210,19 @@ void main() {
   group('PromptExpander', () {
     test('matches slash prefixes and expands /plan and /remember', () {
       final matches = PromptExpander.matchPrefix('/re');
-      expect(matches.map((m) => m.command), containsAll(['/review', '/refactor', '/remember']));
+      expect(
+        matches.map((m) => m.command),
+        containsAll(['/review', '/refactor', '/remember']),
+      );
 
       final planRes = PromptExpander.expand('/plan auth flow');
       expect(planRes.matchedCommand, '/plan');
       expect(planRes.suggestedMode, ExecutionMode.plan);
       expect(planRes.expandedPrompt, contains('auth flow'));
 
-      final memRes = PromptExpander.expand('/remember Always use Riverpod select()');
+      final memRes = PromptExpander.expand(
+        '/remember Always use Riverpod select()',
+      );
       expect(memRes.memoryToSave, 'Always use Riverpod select()');
     });
   });
@@ -213,8 +231,15 @@ void main() {
     test('adjusts low contrast colors to meet minimum WCAG ratio', () {
       const darkBg = Color(0xFF141414);
       const tooDarkFg = Color(0xFF1F1F1F);
-      final adjusted = AppTheme.readableColor(tooDarkFg, darkBg, minContrast: 3.0);
-      expect(AppTheme.contrastRatio(adjusted, darkBg), greaterThanOrEqualTo(3.0));
+      final adjusted = AppTheme.readableColor(
+        tooDarkFg,
+        darkBg,
+        minContrast: 3.0,
+      );
+      expect(
+        AppTheme.contrastRatio(adjusted, darkBg),
+        greaterThanOrEqualTo(3.0),
+      );
     });
 
     test('round-trips AntiGemThemePreset JSON serialization', () {
@@ -246,7 +271,10 @@ void main() {
       expect(inspector.entries.length, 1);
       final entry = inspector.entries.first;
       expect(entry.url, isNot(contains('SECRET12345')));
-      expect(entry.requestHeaders['Authorization'], isNot(contains('super_secret_token_999')));
+      expect(
+        entry.requestHeaders['Authorization'],
+        isNot(contains('super_secret_token_999')),
+      );
       expect(entry.requestHeaders['Content-Type'], 'application/json');
     });
   });
@@ -272,7 +300,10 @@ void main() {
           createdAt: now,
         ),
       ];
-      final encoded = ChatExportCodec.encodeSession(session: sess, messages: msgs);
+      final encoded = ChatExportCodec.encodeSession(
+        session: sess,
+        messages: msgs,
+      );
       final decoded = ChatExportCodec.decodeSession(encoded);
       expect(decoded.title, 'Demo Chat');
       expect(decoded.mode, ExecutionMode.plan);
@@ -286,5 +317,30 @@ void main() {
       );
       expect(sshCmd, 'ssh -N -L 41925:127.0.0.1:41925 -p 2222 ubuntu@1.2.3.4');
     });
+  });
+
+  group('MiniAppManifest', () {
+    test(
+      'validates safe manifest fields and catches path escapes / unknown perms',
+      () {
+        final good = MiniAppManifest.validateManifestMap({
+          'id': 'counter-app.v1',
+          'name': 'Counter',
+          'entry': 'index.html',
+          'permissions': ['storage', 'clipboard'],
+        });
+        expect(good.errors, isEmpty);
+        expect(good.warnings, isEmpty);
+
+        final bad = MiniAppManifest.validateManifestMap({
+          'id': 'bad id with spaces!',
+          'name': '',
+          'entry': '../secret.html',
+          'permissions': ['unknown_perm'],
+        });
+        expect(bad.errors.length, 3);
+        expect(bad.warnings.length, 1);
+      },
+    );
   });
 }

@@ -1,20 +1,15 @@
 {
-  "version_code": 2,
-  "version_name": "1.1.0",
+  "version_code": 3,
+  "version_name": "1.2.0",
   "min_supported_version_code": 1,
   "changelog": [
-    "Chat & Drawer Pro: Live chat search, Workspace vs Date grouping, Pin/Archive/Rename/Fork/Export/Import chats, Per-chat Custom System Prompts & Slash Commands (/review, /fix, /plan, /test, /refactor, /explain, /security, /remember, /compact)",
-    "Persistent Agent Memory (Global & Project .codepulse/memory.md) + save_memory AI tool",
-    "Workspace Checkpoints & One-Tap Snapshot Rollback",
-    "Built-in Notes & To-Do Manager with Ask Agent integration",
-    "Theme Studio with Custom Theme Creator, WCAG contrast adjustment, and JSON Import/Export",
-    "Code Editor Pro: Pinch-to-Zoom font persistence, Find & Replace, Go to Line, and Word Wrap toggle",
-    "AntiGem Go Bridge & SSH Tunnel Connector + API Network Inspector with automatic credential redaction"
+    "Mini-Apps Studio & Isolated Runtime: manifest validator, permission gates, persistent KV store SDK (window.CodePulse), 1-tap Install from Project, and live JS console/eval",
+    "Cleaned up standalone IDE terminology across Settings, Drawer, and Remote Server & SSH"
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 2,
-    "version_name": "1.1.0",
+    "version_code": 3,
+    "version_name": "1.2.0",
     "changelog": []
   }
 }

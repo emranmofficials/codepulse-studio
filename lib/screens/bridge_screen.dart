@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+
 import '../core/theme/app_theme.dart';
 import '../models/feature_models.dart';
 import '../providers/app_providers.dart';
@@ -35,7 +36,9 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Add Bridge / Remote' : 'Edit Profile'),
+          title: Text(
+            existing == null ? 'Add Bridge / Remote' : 'Edit Profile',
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -87,7 +90,9 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: sshHostCtrl,
-                    decoration: const InputDecoration(labelText: 'SSH Host / IP'),
+                    decoration: const InputDecoration(
+                      labelText: 'SSH Host / IP',
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -122,7 +127,9 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                   hasKey: existing?.hasKey ?? false,
                   lastStatus: existing?.lastStatus ?? 'Ready to test',
                 );
-                await ref.read(bridgeProvider.notifier).saveProfile(
+                await ref
+                    .read(bridgeProvider.notifier)
+                    .saveProfile(
                       profile,
                       apiKey: keyCtrl.text.trim().isEmpty
                           ? null
@@ -149,9 +156,8 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
     final res = await ref.read(bridgeProvider.notifier).testProfile(profile);
     if (!mounted) return;
     setState(() => _remoteInfo = res.rawJson);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(res.message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(res.message)));
   }
 
   @override
@@ -163,13 +169,11 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
     final pulse = context.pulseColors;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('AntiGem Bridge & SSH'),
-      ),
+      appBar: AppBar(title: const Text('Remote Server & SSH')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openProfileDialog(),
         icon: const Icon(Icons.add_link_rounded),
-        label: const Text('Add Bridge'),
+        label: const Text('Add Server'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
@@ -186,7 +190,7 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'AntiGem Go Bridge Connector',
+                          'Remote IDE Server & SSH Tunnel',
                           style: textTheme.titleSmall,
                         ),
                       ),
@@ -194,12 +198,14 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Connect CodePulse Studio to a running `agy_ide_bridge` instance (local Termux port 41925 or remote PC/VPS over SSH port-forward).',
+                    'Optionally connect to a remote HTTP IDE server (local Termux port 41925 or remote VPS/PC via SSH port-forward). Not needed for built-in features.',
                     style: textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  if (active != null && active.mode == 'ssh_tunnel' && active.sshHost.isNotEmpty) ...[
+                  if (active != null &&
+                      active.mode == 'ssh_tunnel' &&
+                      active.sshHost.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.all(10),
@@ -283,10 +289,7 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  profile.name,
-                                  style: textTheme.titleSmall,
-                                ),
+                                Text(profile.name, style: textTheme.titleSmall),
                                 Text(
                                   profile.baseUrl,
                                   style: pulse.monoStyle(
@@ -325,8 +328,11 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                           child: Text(
                             profile.lastStatus,
                             style: textTheme.labelSmall?.copyWith(
-                              color: profile.lastStatus.startsWith('Connected') ||
-                                      profile.lastStatus.startsWith('Bridge online')
+                              color:
+                                  profile.lastStatus.startsWith('Connected') ||
+                                      profile.lastStatus.startsWith(
+                                        'Bridge online',
+                                      )
                                   ? pulse.emeraldSuccess
                                   : scheme.onSurfaceVariant,
                             ),
@@ -344,8 +350,10 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.health_and_safety_outlined,
-                                  size: 16),
+                              : const Icon(
+                                  Icons.health_and_safety_outlined,
+                                  size: 16,
+                                ),
                           label: const Text('Test Health'),
                         ),
                       ],
@@ -362,7 +370,10 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Last Bridge Health Payload', style: textTheme.labelLarge),
+                    Text(
+                      'Last Bridge Health Payload',
+                      style: textTheme.labelLarge,
+                    ),
                     const SizedBox(height: 6),
                     SelectableText(
                       _remoteInfo.toString(),

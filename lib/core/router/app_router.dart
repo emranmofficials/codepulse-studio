@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../screens/agent_screen.dart';
 import '../../screens/bridge_screen.dart';
 import '../../screens/code_editor_screen.dart';
@@ -7,6 +8,7 @@ import '../../screens/diff_viewer_screen.dart';
 import '../../screens/files_screen.dart';
 import '../../screens/home_screen.dart';
 import '../../screens/memory_checkpoints_screen.dart';
+import '../../screens/mini_apps_screen.dart';
 import '../../screens/network_inspector_screen.dart';
 import '../../screens/notes_screen.dart';
 import '../../screens/preview_screen.dart';
@@ -33,6 +35,7 @@ class AppRoutes {
   static const themeStudio = '/themes';
   static const bridge = '/bridge';
   static const networkInspector = '/network-inspector';
+  static const miniApps = '/mini-apps';
 }
 
 class DiffViewerArgs {
@@ -153,6 +156,11 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.networkInspector,
       builder: (context, state) => const NetworkInspectorScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.miniApps,
+      builder: (context, state) => const MiniAppsScreen(),
     ),
   ],
 );

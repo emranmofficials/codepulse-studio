@@ -1,9 +1,11 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+
 import '../core/storage/credential_vault.dart';
 import '../core/storage/database_service.dart';
 import '../core/storage/sandboxed_fs.dart';
@@ -19,6 +21,7 @@ import '../services/context_builder.dart';
 import '../services/llm_client.dart';
 import '../services/mcp_client.dart';
 import '../services/memory_service.dart';
+import '../services/mini_app_manager.dart';
 import '../services/network_inspector.dart';
 import '../services/prompt_expander.dart';
 import '../services/provider_catalog.dart';
@@ -28,10 +31,15 @@ import '../services/surgical_edit_engine.dart';
 const _uuid = Uuid();
 
 // Core singletons
-final databaseServiceProvider = Provider<DatabaseService>((ref) => DatabaseService());
-final credentialVaultProvider = Provider<CredentialVault>((ref) => CredentialVault());
-final networkInspectorProvider =
-    Provider<NetworkInspectorService>((ref) => NetworkInspectorService());
+final databaseServiceProvider = Provider<DatabaseService>(
+  (ref) => DatabaseService(),
+);
+final credentialVaultProvider = Provider<CredentialVault>(
+  (ref) => CredentialVault(),
+);
+final networkInspectorProvider = Provider<NetworkInspectorService>(
+  (ref) => NetworkInspectorService(),
+);
 final sandboxedFsProvider = Provider<SandboxedFileSystem>(
   (ref) => SandboxedFileSystem(db: ref.watch(databaseServiceProvider)),
 );
@@ -55,6 +63,9 @@ final mcpClientProvider = Provider<McpClient>(
 );
 final bridgeClientProvider = Provider<BridgeClient>(
   (ref) => BridgeClient(inspector: ref.watch(networkInspectorProvider)),
+);
+final miniAppManagerProvider = Provider<MiniAppManager>(
+  (ref) => MiniAppManager(),
 );
 final appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(),
@@ -169,8 +180,9 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       'system' => ThemeMode.system,
       _ => ThemeMode.dark,
     };
-    final customThemes =
-        AppTheme.decodeCustomThemesList(prefs.getString('cp_custom_themes'));
+    final customThemes = AppTheme.decodeCustomThemesList(
+      prefs.getString('cp_custom_themes'),
+    );
     final netEnabled = prefs.getBool('cp_network_inspector') ?? true;
     ref.read(networkInspectorProvider).setEnabled(netEnabled);
 
@@ -189,8 +201,10 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       updateCheckIntervalHours: prefs.getInt('cp_update_interval_h') ?? 12,
       lastUpdateCheckMs: prefs.getInt('cp_last_update_check_ms') ?? 0,
       networkInspectorEnabled: netEnabled,
-      editorFontSize:
-          (prefs.getDouble('cp_editor_font_size') ?? 13.5).clamp(9.0, 28.0),
+      editorFontSize: (prefs.getDouble('cp_editor_font_size') ?? 13.5).clamp(
+        9.0,
+        28.0,
+      ),
       groupByWorkspace: prefs.getBool('cp_group_by_workspace') ?? true,
       showArchivedChats: prefs.getBool('cp_show_archived_chats') ?? false,
     );
@@ -223,8 +237,7 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   }
 
   Future<void> saveCustomTheme(AntiGemThemePreset theme) async {
-    final filtered =
-        state.customThemes.where((t) => t.id != theme.id).toList();
+    final filtered = state.customThemes.where((t) => t.id != theme.id).toList();
     final updated = [...filtered, theme];
     state = state.copyWith(customThemes: updated);
     final prefs = await SharedPreferences.getInstance();
@@ -329,8 +342,8 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
 
 final appSettingsProvider =
     NotifierProvider<AppSettingsNotifier, AppSettingsState>(
-  AppSettingsNotifier.new,
-);
+      AppSettingsNotifier.new,
+    );
 
 // Projects & Sessions State
 class WorkspaceState {
@@ -513,7 +526,9 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     await _db.upsertSession(session);
 
     final updatedProjects = [proj, ...state.projects];
-    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject);
+    final updatedMap = Map<String, List<AgentSession>>.from(
+      state.sessionsByProject,
+    );
     updatedMap[proj.id] = [session];
 
     state = state.copyWith(
@@ -526,9 +541,13 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     await ref.read(agentSessionProvider.notifier).loadSession(session.id);
   }
 
-  Future<void> selectProjectAndSession(String projectId, {String? sessionId}) async {
+  Future<void> selectProjectAndSession(
+    String projectId, {
+    String? sessionId,
+  }) async {
     final sessions = state.sessionsByProject[projectId] ?? const [];
-    final targetSessionId = sessionId ?? (sessions.isNotEmpty ? sessions.first.id : null);
+    final targetSessionId =
+        sessionId ?? (sessions.isNotEmpty ? sessions.first.id : null);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('cp_active_project', projectId);
 
@@ -538,16 +557,20 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     );
     await refreshFiles();
     if (targetSessionId != null) {
-      await ref.read(agentSessionProvider.notifier).loadSession(targetSessionId);
+      await ref
+          .read(agentSessionProvider.notifier)
+          .loadSession(targetSessionId);
     }
   }
 
   void toggleProjectExpanded(String projectId) {
     state = state.copyWith(
       projects: state.projects
-          .map((proj) => proj.id == projectId
-              ? proj.copyWith(isExpanded: !proj.isExpanded)
-              : proj)
+          .map(
+            (proj) => proj.id == projectId
+                ? proj.copyWith(isExpanded: !proj.isExpanded)
+                : proj,
+          )
           .toList(),
     );
   }
@@ -563,7 +586,9 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
       mode: ref.read(appSettingsProvider).defaultMode,
     );
     await _db.upsertSession(newSession);
-    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject);
+    final updatedMap = Map<String, List<AgentSession>>.from(
+      state.sessionsByProject,
+    );
     updatedMap[projectId] = [newSession, ...existing];
     state = state.copyWith(
       sessionsByProject: updatedMap,
@@ -575,7 +600,9 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
 
   Future<void> deleteSession(String projectId, String sessionId) async {
     await _db.deleteSession(sessionId);
-    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject);
+    final updatedMap = Map<String, List<AgentSession>>.from(
+      state.sessionsByProject,
+    );
     final remaining = (updatedMap[projectId] ?? const [])
         .where((s) => s.id != sessionId)
         .toList();
@@ -595,18 +622,18 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
       sessionsByProject: updatedMap,
       activeSessionId: remaining.first.id,
     );
-    await ref.read(agentSessionProvider.notifier).loadSession(remaining.first.id);
+    await ref
+        .read(agentSessionProvider.notifier)
+        .loadSession(remaining.first.id);
   }
 
   Future<void> deleteProject(String projectId) async {
     await _db.deleteProject(projectId);
     final remaining = state.projects.where((p) => p.id != projectId).toList();
-    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject)
-      ..remove(projectId);
-    state = state.copyWith(
-      projects: remaining,
-      sessionsByProject: updatedMap,
-    );
+    final updatedMap = Map<String, List<AgentSession>>.from(
+      state.sessionsByProject,
+    )..remove(projectId);
+    state = state.copyWith(projects: remaining, sessionsByProject: updatedMap);
     if (remaining.isEmpty) {
       await initialize();
     } else if (state.activeProjectId == projectId) {
@@ -617,7 +644,10 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
   Future<void> refreshFiles({String relativeDir = ''}) async {
     final proj = state.activeProject;
     if (proj == null) return;
-    final entries = await _fs.listDirectory(proj.rootPath, relativeDir: relativeDir);
+    final entries = await _fs.listDirectory(
+      proj.rootPath,
+      relativeDir: relativeDir,
+    );
     state = state.copyWith(files: entries);
   }
 
@@ -647,7 +677,9 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
   }
 
   void updateSessionInCache(AgentSession session) {
-    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject);
+    final updatedMap = Map<String, List<AgentSession>>.from(
+      state.sessionsByProject,
+    );
     final list = (updatedMap[session.projectId] ?? const [])
         .map((s) => s.id == session.id ? session : s)
         .toList();
@@ -714,7 +746,8 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     if (source == null) return null;
 
     final msgs = await _db.loadMessages(sourceSessionId);
-    final slice = (upToMessageIndex != null &&
+    final slice =
+        (upToMessageIndex != null &&
             upToMessageIndex >= 0 &&
             upToMessageIndex < msgs.length)
         ? msgs.sublist(0, upToMessageIndex + 1)
@@ -753,7 +786,9 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
       );
     }
 
-    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject);
+    final updatedMap = Map<String, List<AgentSession>>.from(
+      state.sessionsByProject,
+    );
     updatedMap[projectId] = [forked, ...list];
     state = state.copyWith(
       sessionsByProject: updatedMap,
@@ -772,7 +807,10 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     return ChatExportCodec.encodeSession(session: sess, messages: msgs);
   }
 
-  Future<AgentSession> importSessionJson(String projectId, String rawJson) async {
+  Future<AgentSession> importSessionJson(
+    String projectId,
+    String rawJson,
+  ) async {
     final decoded = ChatExportCodec.decodeSession(rawJson);
     final now = DateTime.now();
     final newId = _uuid.v4();
@@ -798,8 +836,8 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
         (s) => s.name == (rm['status'] as String?),
         orElse: () => MessageStatus.done,
       );
-      final createdAtMs = (rm['created_at'] as num?)?.toInt() ??
-          now.millisecondsSinceEpoch + i;
+      final createdAtMs =
+          (rm['created_at'] as num?)?.toInt() ?? now.millisecondsSinceEpoch + i;
       await _db.upsertMessage(
         ChatMessage(
           id: _uuid.v4(),
@@ -814,7 +852,9 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     }
 
     final list = state.sessionsByProject[projectId] ?? const [];
-    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject);
+    final updatedMap = Map<String, List<AgentSession>>.from(
+      state.sessionsByProject,
+    );
     updatedMap[projectId] = [session, ...list];
     state = state.copyWith(
       sessionsByProject: updatedMap,
@@ -837,7 +877,11 @@ class ProvidersState {
     this.providers = const [],
     this.activeProviderId = 'google_gemini',
     this.mcpServers = const [],
-    this.usageTotals = const {'promptTokens': 0, 'completionTokens': 0, 'requests': 0},
+    this.usageTotals = const {
+      'promptTokens': 0,
+      'completionTokens': 0,
+      'requests': 0,
+    },
   });
 
   final bool loading;
@@ -1158,9 +1202,7 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     if (prompt.isEmpty && attachments.isEmpty) return;
 
     if (state.telemetry.isRunning) {
-      state = state.copyWith(
-        queuedPrompts: [...state.queuedPrompts, prompt],
-      );
+      state = state.copyWith(queuedPrompts: [...state.queuedPrompts, prompt]);
       return;
     }
 
@@ -1174,11 +1216,14 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     final apiKey = await _vault.getProviderKey(activeProvider.id);
 
     final expansion = PromptExpander.expand(prompt);
-    if (expansion.suggestedMode != null && expansion.suggestedMode != state.mode) {
+    if (expansion.suggestedMode != null &&
+        expansion.suggestedMode != state.mode) {
       setMode(expansion.suggestedMode!);
     }
     if (expansion.memoryToSave != null) {
-      await ref.read(memoryProvider.notifier).addMemory(
+      await ref
+          .read(memoryProvider.notifier)
+          .addMemory(
             scope: MemoryScope.project,
             projectId: project.id,
             title: 'User Rule (/remember)',
@@ -1263,7 +1308,9 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
             updatedAt: DateTime.now(),
           );
           _db.upsertSession(updatedSess);
-          ref.read(workspaceProvider.notifier).updateSessionInCache(updatedSess);
+          ref
+              .read(workspaceProvider.notifier)
+              .updateSessionInCache(updatedSess);
         },
         onFileCard: (card) {
           streamedCards.add(card);
@@ -1312,9 +1359,7 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
 
     if (state.queuedPrompts.isNotEmpty && !_cancelRequested) {
       final nextPrompt = state.queuedPrompts.first;
-      state = state.copyWith(
-        queuedPrompts: state.queuedPrompts.sublist(1),
-      );
+      state = state.copyWith(queuedPrompts: state.queuedPrompts.sublist(1));
       await sendPrompt(nextPrompt);
     }
   }
@@ -1330,7 +1375,9 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     final backup = await _db.getBackupById(backupId);
     final proj = ref.read(workspaceProvider).activeProject;
     if (backup == null || proj == null) return;
-    await ref.read(sandboxedFsProvider).writeFileAtomic(
+    await ref
+        .read(sandboxedFsProvider)
+        .writeFileAtomic(
           projectId: proj.id,
           projectRoot: proj.rootPath,
           relativePath: backup.relativePath,
@@ -1340,7 +1387,10 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     await ref.read(workspaceProvider.notifier).refreshFiles();
   }
 
-  Future<String> computeCurrentDiff(String relativePath, String backupId) async {
+  Future<String> computeCurrentDiff(
+    String relativePath,
+    String backupId,
+  ) async {
     final backup = await _db.getBackupById(backupId);
     if (backup == null) return '';
     return SurgicalEditEngine.buildUnifiedDiff(
@@ -1353,12 +1403,16 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
 
 final agentSessionProvider =
     NotifierProvider<AgentSessionNotifier, AgentSessionState>(
-  AgentSessionNotifier.new,
-);
+      AgentSessionNotifier.new,
+    );
 
 // Interactive Shell Output State
 class ShellLine {
-  const ShellLine({required this.text, this.isCommand = false, this.isError = false});
+  const ShellLine({
+    required this.text,
+    this.isCommand = false,
+    this.isError = false,
+  });
   final String text;
   final bool isCommand;
   final bool isError;
@@ -1367,10 +1421,10 @@ class ShellLine {
 class TerminalShellNotifier extends Notifier<List<ShellLine>> {
   @override
   List<ShellLine> build() => const [
-        ShellLine(
-          text: 'CodePulse Workspace Shell — type "commands" to see 17 built-in tools.',
-        ),
-      ];
+    ShellLine(
+      text: 'CodePulse Workspace Shell — type "commands" to see 17 built-in tools.',
+    ),
+  ];
 
   Future<void> run(String command) async {
     final trimmed = command.trim();
@@ -1399,8 +1453,8 @@ class TerminalShellNotifier extends Notifier<List<ShellLine>> {
 
 final terminalShellProvider =
     NotifierProvider<TerminalShellNotifier, List<ShellLine>>(
-  TerminalShellNotifier.new,
-);
+      TerminalShellNotifier.new,
+    );
 
 // Notes & To-Do State
 class NotesNotifier extends Notifier<List<NoteItem>> {
@@ -1475,8 +1529,9 @@ final notesProvider = NotifierProvider<NotesNotifier, List<NoteItem>>(
 class MemoryNotifier extends Notifier<List<MemoryEntry>> {
   @override
   List<MemoryEntry> build() {
-    final activeProjId =
-        ref.watch(workspaceProvider.select((w) => w.activeProjectId));
+    final activeProjId = ref.watch(
+      workspaceProvider.select((w) => w.activeProjectId),
+    );
     Future.microtask(() => refresh(projectId: activeProjId));
     return const [];
   }
@@ -1526,8 +1581,9 @@ final memoryProvider = NotifierProvider<MemoryNotifier, List<MemoryEntry>>(
 class CheckpointsNotifier extends Notifier<List<WorkspaceSnapshot>> {
   @override
   List<WorkspaceSnapshot> build() {
-    final activeProjId =
-        ref.watch(workspaceProvider.select((w) => w.activeProjectId));
+    final activeProjId = ref.watch(
+      workspaceProvider.select((w) => w.activeProjectId),
+    );
     if (activeProjId != null) {
       Future.microtask(() => refresh(activeProjId));
     }
@@ -1595,8 +1651,8 @@ class CheckpointsNotifier extends Notifier<List<WorkspaceSnapshot>> {
 
 final checkpointsProvider =
     NotifierProvider<CheckpointsNotifier, List<WorkspaceSnapshot>>(
-  CheckpointsNotifier.new,
-);
+      CheckpointsNotifier.new,
+    );
 
 // AntiGem Go Bridge & Remote Server Profiles
 class BridgeState {
@@ -1621,12 +1677,11 @@ class BridgeState {
     List<BridgeProfile>? profiles,
     bool? testing,
     String? lastHealthMessage,
-  }) =>
-      BridgeState(
-        profiles: profiles ?? this.profiles,
-        testing: testing ?? this.testing,
-        lastHealthMessage: lastHealthMessage ?? this.lastHealthMessage,
-      );
+  }) => BridgeState(
+    profiles: profiles ?? this.profiles,
+    testing: testing ?? this.testing,
+    lastHealthMessage: lastHealthMessage ?? this.lastHealthMessage,
+  );
 }
 
 class BridgeNotifier extends Notifier<BridgeState> {
@@ -1693,7 +1748,10 @@ class BridgeNotifier extends Notifier<BridgeState> {
   Future<BridgeHealthResult> testProfile(BridgeProfile profile) async {
     state = state.copyWith(testing: true);
     final key = await _vault.getBridgeKey(profile.id);
-    final res = await _client.checkHealth(baseUrl: profile.baseUrl, apiKey: key);
+    final res = await _client.checkHealth(
+      baseUrl: profile.baseUrl,
+      apiKey: key,
+    );
     final updated = profile.copyWith(lastStatus: res.message);
     await _db.upsertBridgeProfile(updated);
     await refresh();
@@ -1705,3 +1763,57 @@ class BridgeNotifier extends Notifier<BridgeState> {
 final bridgeProvider = NotifierProvider<BridgeNotifier, BridgeState>(
   BridgeNotifier.new,
 );
+
+// Standalone Mini-Apps Engine State
+class MiniAppsNotifier extends Notifier<List<MiniAppManifest>> {
+  @override
+  List<MiniAppManifest> build() {
+    Future.microtask(refresh);
+    return const [];
+  }
+
+  MiniAppManager get _mgr => ref.read(miniAppManagerProvider);
+
+  Future<void> refresh() async {
+    state = await _mgr.discoverAll();
+  }
+
+  Future<MiniAppManifest> createStarter(String name) async {
+    final created = await _mgr.createStarterMiniApp(name: name);
+    await refresh();
+    return created;
+  }
+
+  Future<MiniAppManifest?> installActiveProject() async {
+    final proj = ref.read(workspaceProvider).activeProject;
+    if (proj == null) return null;
+    final installed = await _mgr.installFromProject(
+      projectRoot: proj.rootPath,
+      name: proj.name,
+      description: proj.description.isEmpty
+          ? 'Installed from workspace ${proj.name}'
+          : proj.description,
+    );
+    await refresh();
+    return installed;
+  }
+
+  Future<void> updatePermissions(String id, Set<String> granted) async {
+    await _mgr.saveGrantedPermissions(id, granted);
+    await refresh();
+  }
+
+  Future<void> clearData(String id) async {
+    await _mgr.clearAppData(id);
+  }
+
+  Future<void> deleteApp(MiniAppManifest app) async {
+    await _mgr.deleteMiniApp(app.id, app.folderPath);
+    await refresh();
+  }
+}
+
+final miniAppsProvider =
+    NotifierProvider<MiniAppsNotifier, List<MiniAppManifest>>(
+      MiniAppsNotifier.new,
+    );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:local_auth/local_auth.dart';
+
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
@@ -37,9 +38,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _checkingUpdates = true);
     try {
       final beta = betaOverride ?? ref.read(appSettingsProvider).betaUpdates;
-      final info = await ref.read(appUpdateServiceProvider).checkForUpdates(
-            betaEnabled: beta,
-          );
+      final info = await ref
+          .read(appUpdateServiceProvider)
+          .checkForUpdates(betaEnabled: beta);
       await ref.read(appSettingsProvider.notifier).markUpdateCheckedNow();
       if (!mounted) return;
       if (info != null) {
@@ -52,9 +53,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Update check failed: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Update check failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _checkingUpdates = false);
@@ -97,7 +97,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Appearance (AntiGem Themes)', style: textTheme.titleMedium),
+            Text('Appearance & Themes', style: textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               child: Padding(
@@ -142,7 +142,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final preset in AppTheme.allThemes(settings.customThemes))
+                        for (final preset in AppTheme.allThemes(
+                          settings.customThemes,
+                        ))
                           ChoiceChip(
                             avatar: Container(
                               width: 14,
@@ -274,8 +276,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       controller: _instructionsCtrl,
                       maxLines: 3,
                       decoration: const InputDecoration(
-                        hintText:
-                            'Global coding style or instructions injected into ContextBuilder…',
+                        hintText: 'Global coding style or instructions injected into ContextBuilder…',
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -288,7 +289,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               .setCustomInstructions(_instructionsCtrl.text);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Instructions saved')),
+                              const SnackBar(
+                                content: Text('Instructions saved'),
+                              ),
                             );
                           }
                         },
@@ -360,7 +363,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       'Version v${_installedVersion?.versionName ?? '1.0.0'} '
                       '(Build ${_installedVersion?.versionCode ?? 1})',
                     ),
-                    subtitle: const Text('Checks GitHub Releases via version.json'),
+                    subtitle: const Text(
+                      'Checks GitHub Releases via version.json',
+                    ),
                     trailing: FilledButton.tonal(
                       onPressed: _checkingUpdates ? null : () => _checkNow(),
                       child: _checkingUpdates
@@ -461,7 +466,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
 
             const SizedBox(height: 20),
-            Text('AntiGem Modules & Diagnostics', style: textTheme.titleMedium),
+            Text('IDE Modules & Diagnostics', style: textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               child: Column(
@@ -469,12 +474,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   SwitchListTile(
                     title: const Text('API Network Inspector'),
                     subtitle: const Text(
-                      'Capture masked LLM, MCP & Bridge HTTP calls',
+                      'Capture masked LLM, MCP & Remote HTTP calls',
                     ),
                     value: settings.networkInspectorEnabled,
                     onChanged: (v) => ref
                         .read(appSettingsProvider.notifier)
                         .setNetworkInspectorEnabled(v),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.apps_rounded),
+                    title: const Text('Mini-Apps Studio & Runner'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.miniApps),
                   ),
                   const Divider(height: 1),
                   ListTile(
@@ -486,7 +498,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.lan_outlined),
-                    title: const Text('AntiGem Go Bridge & SSH'),
+                    title: const Text('Remote Server & SSH'),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push(AppRoutes.bridge),
                   ),
@@ -584,9 +596,8 @@ class _StatBox extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     );
