@@ -13,6 +13,7 @@ class CredentialVault {
 
   static const _providerPrefix = 'cp_provider_key_';
   static const _mcpPrefix = 'cp_mcp_token_';
+  static const _bridgePrefix = 'cp_bridge_key_';
 
   Future<void> saveProviderKey(String providerId, String apiKey) async {
     final trimmed = apiKey.trim();
@@ -56,5 +57,27 @@ class CredentialVault {
 
   Future<void> deleteMcpToken(String serverId) async {
     await _storage.delete(key: '$_mcpPrefix$serverId');
+  }
+
+  Future<void> saveBridgeKey(String profileId, String key) async {
+    final trimmed = key.trim();
+    if (trimmed.isEmpty) {
+      await _storage.delete(key: '$_bridgePrefix$profileId');
+      return;
+    }
+    await _storage.write(key: '$_bridgePrefix$profileId', value: trimmed);
+  }
+
+  Future<String?> getBridgeKey(String profileId) async {
+    return _storage.read(key: '$_bridgePrefix$profileId');
+  }
+
+  Future<bool> hasBridgeKey(String profileId) async {
+    final v = await _storage.read(key: '$_bridgePrefix$profileId');
+    return v != null && v.trim().isNotEmpty;
+  }
+
+  Future<void> deleteBridgeKey(String profileId) async {
+    await _storage.delete(key: '$_bridgePrefix$profileId');
   }
 }

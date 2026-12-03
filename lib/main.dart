@@ -67,14 +67,24 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
         ref.watch(appSettingsProvider.select((s) => s.darkThemeId));
     final lightThemeId =
         ref.watch(appSettingsProvider.select((s) => s.lightThemeId));
+    final customThemes =
+        ref.watch(appSettingsProvider.select((s) => s.customThemes));
 
     if (bioRequired && !_checkedBio) {
       _checkedBio = true;
       Future.microtask(_authenticate);
     }
 
-    final lightPreset = AppTheme.byId(lightThemeId, fallbackDark: false);
-    final darkPreset = AppTheme.byId(darkThemeId, fallbackDark: true);
+    final lightPreset = AppTheme.byId(
+      lightThemeId,
+      fallbackDark: false,
+      customPresets: customThemes,
+    );
+    final darkPreset = AppTheme.byId(
+      darkThemeId,
+      fallbackDark: true,
+      customPresets: customThemes,
+    );
 
     return MaterialApp.router(
       title: 'CodePulse Studio',

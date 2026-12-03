@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -7,14 +8,20 @@ import 'package:uuid/uuid.dart';
 import '../core/storage/credential_vault.dart';
 import '../core/storage/database_service.dart';
 import '../core/storage/sandboxed_fs.dart';
+import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
+import '../models/feature_models.dart';
 import '../models/project_models.dart';
 import '../models/provider_models.dart';
 import '../services/agent_runtime.dart';
 import '../services/app_update_service.dart';
+import '../services/bridge_client.dart';
 import '../services/context_builder.dart';
 import '../services/llm_client.dart';
 import '../services/mcp_client.dart';
+import '../services/memory_service.dart';
+import '../services/network_inspector.dart';
+import '../services/prompt_expander.dart';
 import '../services/provider_catalog.dart';
 import '../services/shell_executor.dart';
 import '../services/surgical_edit_engine.dart';
@@ -24,8 +31,16 @@ const _uuid = Uuid();
 // Core singletons
 final databaseServiceProvider = Provider<DatabaseService>((ref) => DatabaseService());
 final credentialVaultProvider = Provider<CredentialVault>((ref) => CredentialVault());
+final networkInspectorProvider =
+    Provider<NetworkInspectorService>((ref) => NetworkInspectorService());
 final sandboxedFsProvider = Provider<SandboxedFileSystem>(
   (ref) => SandboxedFileSystem(db: ref.watch(databaseServiceProvider)),
+);
+final memoryServiceProvider = Provider<MemoryService>(
+  (ref) => MemoryService(
+    db: ref.watch(databaseServiceProvider),
+    fs: ref.watch(sandboxedFsProvider),
+  ),
 );
 final shellExecutorProvider = Provider<ShellExecutor>(
   (ref) => ShellExecutor(fs: ref.watch(sandboxedFsProvider)),
@@ -33,8 +48,15 @@ final shellExecutorProvider = Provider<ShellExecutor>(
 final contextBuilderProvider = Provider<ContextBuilder>(
   (ref) => ContextBuilder(fs: ref.watch(sandboxedFsProvider)),
 );
-final llmClientProvider = Provider<LlmClient>((ref) => LlmClient());
-final mcpClientProvider = Provider<McpClient>((ref) => McpClient());
+final llmClientProvider = Provider<LlmClient>(
+  (ref) => LlmClient(inspector: ref.watch(networkInspectorProvider)),
+);
+final mcpClientProvider = Provider<McpClient>(
+  (ref) => McpClient(inspector: ref.watch(networkInspectorProvider)),
+);
+final bridgeClientProvider = Provider<BridgeClient>(
+  (ref) => BridgeClient(inspector: ref.watch(networkInspectorProvider)),
+);
 final appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(),
 );
@@ -46,6 +68,7 @@ final agentRuntimeProvider = Provider<AgentRuntime>(
     contextBuilder: ref.watch(contextBuilderProvider),
     llm: ref.watch(llmClientProvider),
     mcp: ref.watch(mcpClientProvider),
+    memory: ref.watch(memoryServiceProvider),
   ),
 );
 
@@ -60,10 +83,15 @@ class AppSettingsState {
     this.themeMode = ThemeMode.dark,
     this.darkThemeId = 'graphite',
     this.lightThemeId = 'porcelain',
+    this.customThemes = const [],
     this.autoCheckUpdates = true,
     this.betaUpdates = false,
     this.updateCheckIntervalHours = 12,
     this.lastUpdateCheckMs = 0,
+    this.networkInspectorEnabled = true,
+    this.editorFontSize = 13.5,
+    this.groupByWorkspace = true,
+    this.showArchivedChats = false,
   });
 
   final double compactionThreshold;
@@ -74,10 +102,15 @@ class AppSettingsState {
   final ThemeMode themeMode;
   final String darkThemeId;
   final String lightThemeId;
+  final List<AntiGemThemePreset> customThemes;
   final bool autoCheckUpdates;
   final bool betaUpdates;
   final int updateCheckIntervalHours;
   final int lastUpdateCheckMs;
+  final bool networkInspectorEnabled;
+  final double editorFontSize;
+  final bool groupByWorkspace;
+  final bool showArchivedChats;
 
   AppSettingsState copyWith({
     double? compactionThreshold,
@@ -88,10 +121,15 @@ class AppSettingsState {
     ThemeMode? themeMode,
     String? darkThemeId,
     String? lightThemeId,
+    List<AntiGemThemePreset>? customThemes,
     bool? autoCheckUpdates,
     bool? betaUpdates,
     int? updateCheckIntervalHours,
     int? lastUpdateCheckMs,
+    bool? networkInspectorEnabled,
+    double? editorFontSize,
+    bool? groupByWorkspace,
+    bool? showArchivedChats,
   }) {
     return AppSettingsState(
       compactionThreshold: compactionThreshold ?? this.compactionThreshold,
@@ -102,11 +140,17 @@ class AppSettingsState {
       themeMode: themeMode ?? this.themeMode,
       darkThemeId: darkThemeId ?? this.darkThemeId,
       lightThemeId: lightThemeId ?? this.lightThemeId,
+      customThemes: customThemes ?? this.customThemes,
       autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
       betaUpdates: betaUpdates ?? this.betaUpdates,
       updateCheckIntervalHours:
           updateCheckIntervalHours ?? this.updateCheckIntervalHours,
       lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
+      networkInspectorEnabled:
+          networkInspectorEnabled ?? this.networkInspectorEnabled,
+      editorFontSize: editorFontSize ?? this.editorFontSize,
+      groupByWorkspace: groupByWorkspace ?? this.groupByWorkspace,
+      showArchivedChats: showArchivedChats ?? this.showArchivedChats,
     );
   }
 }
@@ -126,6 +170,11 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       'system' => ThemeMode.system,
       _ => ThemeMode.dark,
     };
+    final customThemes =
+        AppTheme.decodeCustomThemesList(prefs.getString('cp_custom_themes'));
+    final netEnabled = prefs.getBool('cp_network_inspector') ?? true;
+    ref.read(networkInspectorProvider).setEnabled(netEnabled);
+
     state = AppSettingsState(
       compactionThreshold: prefs.getDouble('cp_compaction') ?? 0.60,
       autoVerify: prefs.getBool('cp_auto_verify') ?? true,
@@ -135,11 +184,75 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       themeMode: themeMode,
       darkThemeId: prefs.getString('cp_dark_theme') ?? 'graphite',
       lightThemeId: prefs.getString('cp_light_theme') ?? 'porcelain',
+      customThemes: customThemes,
       autoCheckUpdates: prefs.getBool('cp_auto_check_updates') ?? true,
       betaUpdates: prefs.getBool('cp_beta_updates') ?? false,
       updateCheckIntervalHours: prefs.getInt('cp_update_interval_h') ?? 12,
       lastUpdateCheckMs: prefs.getInt('cp_last_update_check_ms') ?? 0,
+      networkInspectorEnabled: netEnabled,
+      editorFontSize:
+          (prefs.getDouble('cp_editor_font_size') ?? 13.5).clamp(9.0, 28.0),
+      groupByWorkspace: prefs.getBool('cp_group_by_workspace') ?? true,
+      showArchivedChats: prefs.getBool('cp_show_archived_chats') ?? false,
     );
+  }
+
+  Future<void> setNetworkInspectorEnabled(bool val) async {
+    state = state.copyWith(networkInspectorEnabled: val);
+    ref.read(networkInspectorProvider).setEnabled(val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cp_network_inspector', val);
+  }
+
+  Future<void> setEditorFontSize(double size) async {
+    final clamped = size.clamp(9.0, 28.0).toDouble();
+    state = state.copyWith(editorFontSize: clamped);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('cp_editor_font_size', clamped);
+  }
+
+  Future<void> setGroupByWorkspace(bool val) async {
+    state = state.copyWith(groupByWorkspace: val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cp_group_by_workspace', val);
+  }
+
+  Future<void> setShowArchivedChats(bool val) async {
+    state = state.copyWith(showArchivedChats: val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cp_show_archived_chats', val);
+  }
+
+  Future<void> saveCustomTheme(AntiGemThemePreset theme) async {
+    final filtered =
+        state.customThemes.where((t) => t.id != theme.id).toList();
+    final updated = [...filtered, theme];
+    state = state.copyWith(customThemes: updated);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'cp_custom_themes',
+      AppTheme.encodeCustomThemesList(updated),
+    );
+    await setThemePreset(theme.id, isDark: theme.isDark);
+    await setThemeMode(theme.isDark ? ThemeMode.dark : ThemeMode.light);
+  }
+
+  Future<void> deleteCustomTheme(String id) async {
+    final updated = state.customThemes.where((t) => t.id != id).toList();
+    var nextDark = state.darkThemeId == id ? 'graphite' : state.darkThemeId;
+    var nextLight = state.lightThemeId == id ? 'porcelain' : state.lightThemeId;
+    state = state.copyWith(
+      customThemes: updated,
+      darkThemeId: nextDark,
+      lightThemeId: nextLight,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'cp_custom_themes',
+      AppTheme.encodeCustomThemesList(updated),
+    );
+    await prefs.setString('cp_dark_theme', nextDark);
+    await prefs.setString('cp_light_theme', nextLight);
   }
 
   Future<void> setAutoCheckUpdates(bool val) async {
@@ -542,6 +655,170 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     updatedMap[session.projectId] = list;
     state = state.copyWith(sessionsByProject: updatedMap);
   }
+
+  Future<void> togglePinSession(String projectId, String sessionId) async {
+    final list = state.sessionsByProject[projectId] ?? const [];
+    final target = list.where((s) => s.id == sessionId).firstOrNull;
+    if (target == null) return;
+    final updated = target.copyWith(isPinned: !target.isPinned);
+    await _db.upsertSession(updated);
+    updateSessionInCache(updated);
+  }
+
+  Future<void> toggleArchiveSession(String projectId, String sessionId) async {
+    final list = state.sessionsByProject[projectId] ?? const [];
+    final target = list.where((s) => s.id == sessionId).firstOrNull;
+    if (target == null) return;
+    final updated = target.copyWith(isArchived: !target.isArchived);
+    await _db.upsertSession(updated);
+    updateSessionInCache(updated);
+  }
+
+  Future<void> renameSession(
+    String projectId,
+    String sessionId,
+    String newTitle,
+  ) async {
+    final clean = newTitle.trim();
+    if (clean.isEmpty) return;
+    final list = state.sessionsByProject[projectId] ?? const [];
+    final target = list.where((s) => s.id == sessionId).firstOrNull;
+    if (target == null) return;
+    final updated = target.copyWith(title: clean, updatedAt: DateTime.now());
+    await _db.upsertSession(updated);
+    updateSessionInCache(updated);
+  }
+
+  Future<void> updateSessionCustomPrompt(
+    String projectId,
+    String sessionId,
+    String customPrompt,
+  ) async {
+    final list = state.sessionsByProject[projectId] ?? const [];
+    final target = list.where((s) => s.id == sessionId).firstOrNull;
+    if (target == null) return;
+    final updated = target.copyWith(
+      customSystemPrompt: customPrompt.trim(),
+      updatedAt: DateTime.now(),
+    );
+    await _db.upsertSession(updated);
+    updateSessionInCache(updated);
+  }
+
+  Future<AgentSession?> forkSession(
+    String projectId,
+    String sourceSessionId, {
+    int? upToMessageIndex,
+  }) async {
+    final list = state.sessionsByProject[projectId] ?? const [];
+    final source = list.where((s) => s.id == sourceSessionId).firstOrNull;
+    if (source == null) return null;
+
+    final msgs = await _db.loadMessages(sourceSessionId);
+    final slice = (upToMessageIndex != null &&
+            upToMessageIndex >= 0 &&
+            upToMessageIndex < msgs.length)
+        ? msgs.sublist(0, upToMessageIndex + 1)
+        : msgs;
+
+    final newId = _uuid.v4();
+    final now = DateTime.now();
+    final forked = AgentSession(
+      id: newId,
+      projectId: projectId,
+      title: '${source.title} (Fork)',
+      createdAt: now,
+      updatedAt: now,
+      todos: source.todos,
+      mode: source.mode,
+      parentSessionId: source.id,
+      customSystemPrompt: source.customSystemPrompt,
+    );
+    await _db.upsertSession(forked);
+
+    for (final m in slice) {
+      await _db.upsertMessage(
+        ChatMessage(
+          id: _uuid.v4(),
+          sessionId: newId,
+          role: m.role,
+          content: m.content,
+          createdAt: m.createdAt,
+          status: m.status,
+          thinking: m.thinking,
+          attachments: m.attachments,
+          fileCards: m.fileCards,
+          errorDetail: m.errorDetail,
+          toolName: m.toolName,
+        ),
+      );
+    }
+
+    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject);
+    updatedMap[projectId] = [forked, ...list];
+    state = state.copyWith(
+      sessionsByProject: updatedMap,
+      activeProjectId: projectId,
+      activeSessionId: forked.id,
+    );
+    await ref.read(agentSessionProvider.notifier).loadSession(forked.id);
+    return forked;
+  }
+
+  Future<String?> exportSessionJson(String sessionId) async {
+    final sessions = await _db.loadSessions();
+    final sess = sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (sess == null) return null;
+    final msgs = await _db.loadMessages(sessionId);
+    return ChatExportCodec.encodeSession(session: sess, messages: msgs);
+  }
+
+  Future<AgentSession> importSessionJson(String projectId, String rawJson) async {
+    final decoded = ChatExportCodec.decodeSession(rawJson);
+    final now = DateTime.now();
+    final newId = _uuid.v4();
+    final session = AgentSession(
+      id: newId,
+      projectId: projectId,
+      title: decoded.title,
+      createdAt: now,
+      updatedAt: now,
+      todos: decoded.todos,
+      mode: decoded.mode,
+      customSystemPrompt: decoded.customSystemPrompt,
+    );
+    await _db.upsertSession(session);
+
+    for (var i = 0; i < decoded.rawMessages.length; i++) {
+      final rm = decoded.rawMessages[i];
+      final role = MessageRole.fromId(rm['role'] as String?);
+      final status = MessageStatus.fromId(rm['status'] as String?);
+      final createdAtMs = (rm['created_at'] as num?)?.toInt() ??
+          now.millisecondsSinceEpoch + i;
+      await _db.upsertMessage(
+        ChatMessage(
+          id: _uuid.v4(),
+          sessionId: newId,
+          role: role,
+          content: (rm['content'] as String?) ?? '',
+          createdAt: DateTime.fromMillisecondsSinceEpoch(createdAtMs),
+          status: status,
+          thinking: rm['thinking'] as String?,
+        ),
+      );
+    }
+
+    final list = state.sessionsByProject[projectId] ?? const [];
+    final updatedMap = Map<String, List<AgentSession>>.from(state.sessionsByProject);
+    updatedMap[projectId] = [session, ...list];
+    state = state.copyWith(
+      sessionsByProject: updatedMap,
+      activeProjectId: projectId,
+      activeSessionId: session.id,
+    );
+    await ref.read(agentSessionProvider.notifier).loadSession(session.id);
+    return session;
+  }
 }
 
 final workspaceProvider = NotifierProvider<WorkspaceNotifier, WorkspaceState>(
@@ -891,6 +1168,19 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     final activeProvider = providerState.activeProvider;
     final apiKey = await _vault.getProviderKey(activeProvider.id);
 
+    final expansion = PromptExpander.expand(prompt);
+    if (expansion.suggestedMode != null && expansion.suggestedMode != state.mode) {
+      setMode(expansion.suggestedMode!);
+    }
+    if (expansion.memoryToSave != null) {
+      await ref.read(memoryProvider.notifier).addMemory(
+            scope: MemoryScope.project,
+            projectId: project.id,
+            title: 'User Rule (/remember)',
+            content: expansion.memoryToSave!,
+          );
+    }
+
     final userMsg = ChatMessage(
       id: _uuid.v4(),
       sessionId: session.id,
@@ -937,13 +1227,16 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
       apiKey: apiKey,
       history: historyBefore,
       initialTodos: state.todos,
-      userPrompt: prompt,
+      userPrompt: expansion.expandedPrompt,
       attachments: attachments,
       mcpServers: providerState.mcpServers,
       mcpTokens: mcpTokens,
-      compactionThreshold: settings.compactionThreshold,
+      compactionThreshold: expansion.requestCompaction
+          ? 0.15
+          : settings.compactionThreshold,
       autoVerify: settings.autoVerify,
       customInstructions: settings.customInstructions,
+      sessionCustomPrompt: session.customSystemPrompt,
       callbacks: AgentRunCallbacks(
         onTelemetry: (t) {
           state = state.copyWith(telemetry: t);
@@ -1102,4 +1395,308 @@ class TerminalShellNotifier extends Notifier<List<ShellLine>> {
 final terminalShellProvider =
     NotifierProvider<TerminalShellNotifier, List<ShellLine>>(
   TerminalShellNotifier.new,
+);
+
+// Notes & To-Do State
+class NotesNotifier extends Notifier<List<NoteItem>> {
+  @override
+  List<NoteItem> build() {
+    Future.microtask(refresh);
+    return const [];
+  }
+
+  DatabaseService get _db => ref.read(databaseServiceProvider);
+
+  Future<void> refresh() async {
+    state = await _db.loadNotes();
+  }
+
+  Future<NoteItem> saveNote({
+    String? existingId,
+    required String title,
+    required String content,
+    String? projectId,
+    bool isPinned = false,
+    List<NoteTodoItem> todos = const [],
+  }) async {
+    final now = DateTime.now();
+    final existing = existingId == null
+        ? null
+        : state.where((n) => n.id == existingId).firstOrNull;
+    final item = NoteItem(
+      id: existingId ?? _uuid.v4(),
+      title: title.trim().isEmpty ? 'Untitled Note' : title.trim(),
+      content: content,
+      projectId: projectId,
+      isPinned: isPinned,
+      todos: todos,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    );
+    await _db.upsertNote(item);
+    await refresh();
+    return item;
+  }
+
+  Future<void> togglePin(NoteItem note) async {
+    final updated = note.copyWith(
+      isPinned: !note.isPinned,
+      updatedAt: DateTime.now(),
+    );
+    await _db.upsertNote(updated);
+    await refresh();
+  }
+
+  Future<void> toggleTodo(NoteItem note, String todoId) async {
+    final nextTodos = note.todos
+        .map((t) => t.id == todoId ? t.copyWith(done: !t.done) : t)
+        .toList();
+    final updated = note.copyWith(todos: nextTodos, updatedAt: DateTime.now());
+    await _db.upsertNote(updated);
+    await refresh();
+  }
+
+  Future<void> deleteNote(String id) async {
+    await _db.deleteNote(id);
+    await refresh();
+  }
+}
+
+final notesProvider = NotifierProvider<NotesNotifier, List<NoteItem>>(
+  NotesNotifier.new,
+);
+
+// Agent Memory State (Global + Project Markdown)
+class MemoryNotifier extends Notifier<List<MemoryEntry>> {
+  @override
+  List<MemoryEntry> build() {
+    final activeProjId =
+        ref.watch(workspaceProvider.select((w) => w.activeProjectId));
+    Future.microtask(() => refresh(projectId: activeProjId));
+    return const [];
+  }
+
+  MemoryService get _service => ref.read(memoryServiceProvider);
+
+  Future<void> refresh({String? projectId}) async {
+    final pid = projectId ?? ref.read(workspaceProvider).activeProjectId;
+    state = await _service.loadMemories(projectId: pid);
+  }
+
+  Future<void> addMemory({
+    required MemoryScope scope,
+    String? projectId,
+    required String title,
+    required String content,
+    String? existingId,
+  }) async {
+    final proj = ref.read(workspaceProvider).activeProject;
+    await _service.saveMemory(
+      scope: scope,
+      projectId: projectId ?? proj?.id,
+      projectRoot: proj?.rootPath,
+      title: title,
+      content: content,
+      existingId: existingId,
+    );
+    await refresh(projectId: proj?.id);
+  }
+
+  Future<void> deleteMemory(String id) async {
+    final proj = ref.read(workspaceProvider).activeProject;
+    await _service.deleteMemory(
+      id,
+      projectId: proj?.id,
+      projectRoot: proj?.rootPath,
+    );
+    await refresh(projectId: proj?.id);
+  }
+}
+
+final memoryProvider = NotifierProvider<MemoryNotifier, List<MemoryEntry>>(
+  MemoryNotifier.new,
+);
+
+// Workspace Checkpoints / Snapshots State
+class CheckpointsNotifier extends Notifier<List<WorkspaceSnapshot>> {
+  @override
+  List<WorkspaceSnapshot> build() {
+    final activeProjId =
+        ref.watch(workspaceProvider.select((w) => w.activeProjectId));
+    if (activeProjId != null) {
+      Future.microtask(() => refresh(activeProjId));
+    }
+    return const [];
+  }
+
+  DatabaseService get _db => ref.read(databaseServiceProvider);
+  SandboxedFileSystem get _fs => ref.read(sandboxedFsProvider);
+
+  Future<void> refresh(String projectId) async {
+    state = await _db.loadSnapshots(projectId);
+  }
+
+  Future<WorkspaceSnapshot?> createCheckpoint({required String label}) async {
+    final proj = ref.read(workspaceProvider).activeProject;
+    if (proj == null) return null;
+    final files = await _fs.listAllFiles(proj.rootPath);
+    final filesContent = <String, String>{};
+    for (final rel in files) {
+      if (rel.startsWith('.codepulse/')) continue;
+      try {
+        final content = await _fs.readFile(proj.rootPath, rel);
+        if (content.length <= 250000) {
+          filesContent[rel] = content;
+        }
+      } catch (_) {}
+    }
+    final snap = WorkspaceSnapshot(
+      id: _uuid.v4(),
+      projectId: proj.id,
+      label: label.trim().isEmpty ? 'Checkpoint' : label.trim(),
+      filesCount: filesContent.length,
+      filesContent: filesContent,
+      createdAt: DateTime.now(),
+    );
+    await _db.insertSnapshot(snap);
+    await refresh(proj.id);
+    return snap;
+  }
+
+  Future<int> restoreCheckpoint(WorkspaceSnapshot snapshot) async {
+    final proj = ref.read(workspaceProvider).activeProject;
+    if (proj == null) return 0;
+    var restored = 0;
+    for (final entry in snapshot.filesContent.entries) {
+      await _fs.writeFileAtomic(
+        projectId: proj.id,
+        projectRoot: proj.rootPath,
+        relativePath: entry.key,
+        content: entry.value,
+        reason: 'Restore checkpoint: ${snapshot.label}',
+      );
+      restored++;
+    }
+    await ref.read(workspaceProvider.notifier).refreshFiles();
+    return restored;
+  }
+
+  Future<void> deleteCheckpoint(String id) async {
+    final proj = ref.read(workspaceProvider).activeProject;
+    await _db.deleteSnapshot(id);
+    if (proj != null) await refresh(proj.id);
+  }
+}
+
+final checkpointsProvider =
+    NotifierProvider<CheckpointsNotifier, List<WorkspaceSnapshot>>(
+  CheckpointsNotifier.new,
+);
+
+// AntiGem Go Bridge & Remote Server Profiles
+class BridgeState {
+  const BridgeState({
+    this.profiles = const [],
+    this.testing = false,
+    this.lastHealthMessage,
+  });
+
+  final List<BridgeProfile> profiles;
+  final bool testing;
+  final String? lastHealthMessage;
+
+  BridgeProfile? get activeProfile {
+    for (final p in profiles) {
+      if (p.isActive) return p;
+    }
+    return profiles.isEmpty ? null : profiles.first;
+  }
+
+  BridgeState copyWith({
+    List<BridgeProfile>? profiles,
+    bool? testing,
+    String? lastHealthMessage,
+  }) =>
+      BridgeState(
+        profiles: profiles ?? this.profiles,
+        testing: testing ?? this.testing,
+        lastHealthMessage: lastHealthMessage ?? this.lastHealthMessage,
+      );
+}
+
+class BridgeNotifier extends Notifier<BridgeState> {
+  @override
+  BridgeState build() {
+    Future.microtask(refresh);
+    return const BridgeState();
+  }
+
+  DatabaseService get _db => ref.read(databaseServiceProvider);
+  CredentialVault get _vault => ref.read(credentialVaultProvider);
+  BridgeClient get _client => ref.read(bridgeClientProvider);
+
+  Future<void> refresh() async {
+    var profiles = await _db.loadBridgeProfiles();
+    if (profiles.isEmpty) {
+      final def = BridgeProfile(
+        id: 'local_agy_bridge',
+        name: 'Local AntiGem Bridge',
+        baseUrl: 'http://127.0.0.1:41925',
+        mode: 'bridge',
+        isActive: true,
+        lastStatus: 'Ready to test',
+      );
+      await _db.upsertBridgeProfile(def);
+      profiles = [def];
+    }
+    final hydrated = <BridgeProfile>[];
+    for (final p in profiles) {
+      final hasKey = await _vault.hasBridgeKey(p.id);
+      hydrated.add(p.copyWith(hasKey: hasKey));
+    }
+    state = state.copyWith(profiles: hydrated);
+  }
+
+  Future<void> saveProfile(BridgeProfile profile, {String? apiKey}) async {
+    if (profile.isActive) {
+      for (final existing in state.profiles) {
+        if (existing.id != profile.id && existing.isActive) {
+          await _db.upsertBridgeProfile(existing.copyWith(isActive: false));
+        }
+      }
+    }
+    await _db.upsertBridgeProfile(profile);
+    if (apiKey != null) {
+      await _vault.saveBridgeKey(profile.id, apiKey);
+    }
+    await refresh();
+  }
+
+  Future<void> setActive(String id) async {
+    for (final p in state.profiles) {
+      await _db.upsertBridgeProfile(p.copyWith(isActive: p.id == id));
+    }
+    await refresh();
+  }
+
+  Future<void> deleteProfile(String id) async {
+    await _db.deleteBridgeProfile(id);
+    await _vault.deleteBridgeKey(id);
+    await refresh();
+  }
+
+  Future<BridgeHealthResult> testProfile(BridgeProfile profile) async {
+    state = state.copyWith(testing: true);
+    final key = await _vault.getBridgeKey(profile.id);
+    final res = await _client.checkHealth(baseUrl: profile.baseUrl, apiKey: key);
+    final updated = profile.copyWith(lastStatus: res.message);
+    await _db.upsertBridgeProfile(updated);
+    await refresh();
+    state = state.copyWith(testing: false, lastHealthMessage: res.message);
+    return res;
+  }
+}
+
+final bridgeProvider = NotifierProvider<BridgeNotifier, BridgeState>(
+  BridgeNotifier.new,
 );

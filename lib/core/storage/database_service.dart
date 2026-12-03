@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import '../../models/agent_models.dart';
+import '../../models/feature_models.dart';
 import '../../models/project_models.dart';
 import '../../models/provider_models.dart';
 
@@ -16,7 +17,7 @@ class DatabaseService {
     final dbPath = p.join(dbDir, 'codepulse_studio.db');
     _db = await openDatabase(
       dbPath,
-      version: 1,
+      version: 2,
       onCreate: (database, version) async {
         await database.execute('''
           CREATE TABLE projects (
@@ -39,7 +40,11 @@ class DatabaseService {
             updated_at INTEGER NOT NULL,
             todos_json TEXT NOT NULL,
             mode TEXT NOT NULL,
-            compaction_count INTEGER DEFAULT 0
+            compaction_count INTEGER DEFAULT 0,
+            is_pinned INTEGER DEFAULT 0,
+            is_archived INTEGER DEFAULT 0,
+            parent_session_id TEXT,
+            custom_system_prompt TEXT DEFAULT ''
           )
         ''');
 
@@ -109,6 +114,35 @@ class DatabaseService {
             created_at INTEGER NOT NULL
           )
         ''');
+
+        await _createV2Tables(database);
+      },
+      onUpgrade: (database, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          final cols = await database.rawQuery('PRAGMA table_info(sessions)');
+          final colNames = cols.map((r) => r['name']?.toString()).toSet();
+          if (!colNames.contains('is_pinned')) {
+            await database.execute(
+              'ALTER TABLE sessions ADD COLUMN is_pinned INTEGER DEFAULT 0',
+            );
+          }
+          if (!colNames.contains('is_archived')) {
+            await database.execute(
+              'ALTER TABLE sessions ADD COLUMN is_archived INTEGER DEFAULT 0',
+            );
+          }
+          if (!colNames.contains('parent_session_id')) {
+            await database.execute(
+              'ALTER TABLE sessions ADD COLUMN parent_session_id TEXT',
+            );
+          }
+          if (!colNames.contains('custom_system_prompt')) {
+            await database.execute(
+              "ALTER TABLE sessions ADD COLUMN custom_system_prompt TEXT DEFAULT ''",
+            );
+          }
+          await _createV2Tables(database);
+        }
       },
     );
     return _db!;
@@ -377,5 +411,156 @@ class DatabaseService {
   Future<void> clearUsageMetrics() async {
     final database = await db;
     await database.delete('usage_metrics');
+  }
+
+  Future<void> _createV2Tables(Database database) async {
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS notes (
+        id TEXT PRIMARY KEY,
+        project_id TEXT,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        is_pinned INTEGER DEFAULT 0,
+        todos_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS memory_entries (
+        id TEXT PRIMARY KEY,
+        scope TEXT NOT NULL,
+        project_id TEXT,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS workspace_snapshots (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        label TEXT NOT NULL,
+        files_count INTEGER NOT NULL,
+        files_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS bridge_profiles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        base_url TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        ssh_host TEXT DEFAULT '',
+        ssh_port INTEGER DEFAULT 22,
+        ssh_user TEXT DEFAULT '',
+        is_active INTEGER DEFAULT 0,
+        last_status TEXT DEFAULT ''
+      )
+    ''');
+  }
+
+  // Notes & To-Do
+  Future<List<NoteItem>> loadNotes() async {
+    final database = await db;
+    final rows = await database.query(
+      'notes',
+      orderBy: 'is_pinned DESC, updated_at DESC',
+    );
+    return rows.map(NoteItem.fromMap).toList();
+  }
+
+  Future<void> upsertNote(NoteItem note) async {
+    final database = await db;
+    await database.insert(
+      'notes',
+      note.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteNote(String id) async {
+    final database = await db;
+    await database.delete('notes', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // Persistent Agent Memory
+  Future<List<MemoryEntry>> loadMemories({String? projectId}) async {
+    final database = await db;
+    final rows = projectId == null
+        ? await database.query('memory_entries', orderBy: 'updated_at DESC')
+        : await database.query(
+            'memory_entries',
+            where: "scope = 'global' OR project_id = ?",
+            whereArgs: [projectId],
+            orderBy: 'updated_at DESC',
+          );
+    return rows.map(MemoryEntry.fromMap).toList();
+  }
+
+  Future<void> upsertMemory(MemoryEntry entry) async {
+    final database = await db;
+    await database.insert(
+      'memory_entries',
+      entry.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteMemory(String id) async {
+    final database = await db;
+    await database.delete('memory_entries', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // Workspace Checkpoints / Snapshots
+  Future<List<WorkspaceSnapshot>> loadSnapshots(String projectId) async {
+    final database = await db;
+    final rows = await database.query(
+      'workspace_snapshots',
+      where: 'project_id = ?',
+      whereArgs: [projectId],
+      orderBy: 'created_at DESC',
+      limit: 30,
+    );
+    return rows.map(WorkspaceSnapshot.fromMap).toList();
+  }
+
+  Future<void> insertSnapshot(WorkspaceSnapshot snapshot) async {
+    final database = await db;
+    await database.insert(
+      'workspace_snapshots',
+      snapshot.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteSnapshot(String id) async {
+    final database = await db;
+    await database.delete('workspace_snapshots', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // AntiGem Bridge / Remote Profiles
+  Future<List<BridgeProfile>> loadBridgeProfiles() async {
+    final database = await db;
+    final rows = await database.query('bridge_profiles');
+    return rows.map(BridgeProfile.fromMap).toList();
+  }
+
+  Future<void> upsertBridgeProfile(BridgeProfile profile) async {
+    final database = await db;
+    await database.insert(
+      'bridge_profiles',
+      profile.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteBridgeProfile(String id) async {
+    final database = await db;
+    await database.delete('bridge_profiles', where: 'id = ?', whereArgs: [id]);
   }
 }

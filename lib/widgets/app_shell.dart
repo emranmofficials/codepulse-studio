@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
+import '../models/agent_models.dart';
+import '../models/project_models.dart';
 import '../providers/app_providers.dart';
 import 'codepulse_logo.dart';
 
@@ -39,7 +41,8 @@ class AppShell extends ConsumerWidget {
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Exit CodePulse Studio?'),
-            content: const Text('Your projects and sessions are saved automatically.'),
+            content:
+                const Text('Your projects and sessions are saved automatically.'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
@@ -64,7 +67,7 @@ class AppShell extends ConsumerWidget {
               body: Row(
                 children: [
                   SizedBox(
-                    width: 288,
+                    width: 296,
                     child: _AntiGemSidebar(
                       navigationShell: navigationShell,
                       isDrawer: false,
@@ -80,7 +83,7 @@ class AppShell extends ConsumerWidget {
           return Scaffold(
             key: appShellScaffoldKey,
             drawer: Drawer(
-              width: 300,
+              width: 308,
               child: _AntiGemSidebar(
                 navigationShell: navigationShell,
                 isDrawer: true,
@@ -94,7 +97,7 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-class _AntiGemSidebar extends ConsumerWidget {
+class _AntiGemSidebar extends ConsumerStatefulWidget {
   const _AntiGemSidebar({
     required this.navigationShell,
     required this.isDrawer,
@@ -103,14 +106,255 @@ class _AntiGemSidebar extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
   final bool isDrawer;
 
+  @override
+  ConsumerState<_AntiGemSidebar> createState() => _AntiGemSidebarState();
+}
+
+class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
+  final _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   void _closeIfDrawer(BuildContext context) {
-    if (isDrawer) {
+    if (widget.isDrawer) {
       Navigator.of(context).pop();
     }
   }
 
+  String _dateSectionLabel(AgentSession s) {
+    if (s.isPinned) return 'Pinned';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(s.updatedAt.year, s.updatedAt.month, s.updatedAt.day);
+    final diff = today.difference(day).inDays;
+    if (diff <= 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    if (diff <= 7) return 'Last 7 Days';
+    return 'Older';
+  }
+
+  Future<void> _showRenameDialog(AgentSession session) async {
+    final ctrl = TextEditingController(text: session.title);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rename Chat'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Chat Title'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await ref
+                  .read(workspaceProvider.notifier)
+                  .renameSession(session.projectId, session.id, ctrl.text);
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('Rename'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+  }
+
+  Future<void> _showChatActionsSheet(AgentSession session) async {
+    final scheme = Theme.of(context).colorScheme;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  session.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(
+                        session.isPinned
+                            ? Icons.push_pin_rounded
+                            : Icons.push_pin_outlined,
+                      ),
+                      title: Text(session.isPinned ? 'Unpin Chat' : 'Pin Chat'),
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        await ref
+                            .read(workspaceProvider.notifier)
+                            .togglePinSession(session.projectId, session.id);
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.drive_file_rename_outline),
+                      title: const Text('Rename'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _showRenameDialog(session);
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.fork_right_rounded),
+                      title: const Text('Fork Conversation'),
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        await ref
+                            .read(workspaceProvider.notifier)
+                            .forkSession(session.projectId, session.id);
+                        if (mounted) {
+                          _closeIfDrawer(context);
+                          widget.navigationShell.goBranch(1);
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(
+                        session.isArchived
+                            ? Icons.unarchive_outlined
+                            : Icons.archive_outlined,
+                      ),
+                      title: Text(
+                        session.isArchived ? 'Unarchive' : 'Archive Chat',
+                      ),
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        await ref
+                            .read(workspaceProvider.notifier)
+                            .toggleArchiveSession(
+                              session.projectId,
+                              session.id,
+                            );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.ios_share_rounded),
+                      title: const Text('Export Chat JSON'),
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        final exported = await ref
+                            .read(workspaceProvider.notifier)
+                            .exportSessionJson(session.id);
+                        if (exported != null && mounted) {
+                          await Clipboard.setData(ClipboardData(text: exported));
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Copied shared chat JSON'),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(
+                        Icons.delete_outline_rounded,
+                        color: scheme.error,
+                      ),
+                      title: Text(
+                        'Delete Chat',
+                        style: TextStyle(color: scheme.error),
+                      ),
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        await ref
+                            .read(workspaceProvider.notifier)
+                            .deleteSession(session.projectId, session.id);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSessionTile(AgentSession sess, String? subtitleLabel, String? activeSessionId) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final selected = sess.id == activeSessionId;
+
+    return ListTile(
+      dense: true,
+      selected: selected,
+      selectedTileColor: scheme.primaryContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      leading: Icon(
+        sess.isPinned
+            ? Icons.push_pin_rounded
+            : (sess.parentSessionId != null
+                ? Icons.fork_right_rounded
+                : Icons.chat_bubble_outline_rounded),
+        size: 15,
+        color: selected ? scheme.primary : scheme.onSurfaceVariant,
+      ),
+      title: Text(
+        sess.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: textTheme.bodySmall?.copyWith(
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+        ),
+      ),
+      subtitle: subtitleLabel == null
+          ? null
+          : Text(
+              subtitleLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+      trailing: IconButton(
+        tooltip: 'Chat actions',
+        icon: const Icon(Icons.more_horiz_rounded, size: 16),
+        onPressed: () => _showChatActionsSheet(sess),
+      ),
+      onLongPress: () => _showChatActionsSheet(sess),
+      onTap: () async {
+        await ref.read(workspaceProvider.notifier).selectProjectAndSession(
+              sess.projectId,
+              sessionId: sess.id,
+            );
+        if (mounted) {
+          _closeIfDrawer(context);
+          widget.navigationShell.goBranch(1);
+        }
+      },
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final projects = ref.watch(workspaceProvider.select((s) => s.projects));
     final sessionsMap =
         ref.watch(workspaceProvider.select((s) => s.sessionsByProject));
@@ -122,20 +366,58 @@ class _AntiGemSidebar extends ConsumerWidget {
         ref.watch(providersProvider.select((p) => p.activeProvider));
     final themeMode =
         ref.watch(appSettingsProvider.select((s) => s.themeMode));
+    final groupByWorkspace =
+        ref.watch(appSettingsProvider.select((s) => s.groupByWorkspace));
+    final showArchived =
+        ref.watch(appSettingsProvider.select((s) => s.showArchivedChats));
 
     final scheme = Theme.of(context).colorScheme;
     final pulse = context.pulseColors;
     final textTheme = Theme.of(context).textTheme;
+
+    final q = _searchQuery.trim().toLowerCase();
+    final projectNames = {for (final p in projects) p.id: p.name};
+
+    final flatVisibleSessions = <AgentSession>[];
+    for (final list in sessionsMap.values) {
+      for (final s in list) {
+        if (!showArchived && s.isArchived) continue;
+        if (q.isNotEmpty &&
+            !s.title.toLowerCase().contains(q) &&
+            !(projectNames[s.projectId]?.toLowerCase().contains(q) ?? false)) {
+          continue;
+        }
+        flatVisibleSessions.add(s);
+      }
+    }
+    flatVisibleSessions.sort((a, b) {
+      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+      return b.updatedAt.compareTo(a.updatedAt);
+    });
+
+    // Build chronological date-grouped entries when groupByWorkspace == false
+    final dateRows = <_DrawerRow>[];
+    if (!groupByWorkspace) {
+      String? lastSection;
+      for (final s in flatVisibleSessions) {
+        final sec = _dateSectionLabel(s);
+        if (sec != lastSection) {
+          dateRows.add(_DrawerRow.header(sec));
+          lastSection = sec;
+        }
+        dateRows.add(_DrawerRow.session(s, projectNames[s.projectId]));
+      }
+    }
 
     return SafeArea(
       child: Column(
         children: [
           // Top Brand Header + Quick Light/Dark Toggle
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 10, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 10, 6),
             child: Row(
               children: [
-                const CodePulseLogo(size: 30),
+                const CodePulseLogo(size: 28),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -164,7 +446,7 @@ class _AntiGemSidebar extends ConsumerWidget {
             ),
           ),
 
-          // AntiGem New Chat + All Projects Row
+          // AntiGem New Chat + Projects Row
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             child: Row(
@@ -179,7 +461,7 @@ class _AntiGemSidebar extends ConsumerWidget {
                                 .createSession(activeProject.id);
                             if (context.mounted) {
                               _closeIfDrawer(context);
-                              navigationShell.goBranch(1);
+                              widget.navigationShell.goBranch(1);
                             }
                           },
                     icon: const Icon(Icons.edit_square, size: 18),
@@ -191,7 +473,7 @@ class _AntiGemSidebar extends ConsumerWidget {
                   tooltip: 'All Projects & Templates',
                   onPressed: () {
                     _closeIfDrawer(context);
-                    navigationShell.goBranch(0);
+                    widget.navigationShell.goBranch(0);
                   },
                   icon: const Icon(Icons.create_new_folder_outlined, size: 20),
                 ),
@@ -199,125 +481,195 @@ class _AntiGemSidebar extends ConsumerWidget {
             ),
           ),
 
-          const SizedBox(height: 6),
+          // AntiGem Chat Search + Grouping / Archive toggles
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 10, 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Search chats…',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                      suffixIcon: _searchQuery.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                    ),
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                  ),
+                ),
+                IconButton(
+                  tooltip: groupByWorkspace
+                      ? 'Switch to Date Grouping'
+                      : 'Switch to Workspace Grouping',
+                  icon: Icon(
+                    groupByWorkspace
+                        ? Icons.workspaces_outlined
+                        : Icons.calendar_today_outlined,
+                    size: 18,
+                  ),
+                  onPressed: () => ref
+                      .read(appSettingsProvider.notifier)
+                      .setGroupByWorkspace(!groupByWorkspace),
+                ),
+                IconButton(
+                  tooltip: showArchived ? 'Hide Archived' : 'Show Archived',
+                  icon: Icon(
+                    showArchived
+                        ? Icons.inventory_2_rounded
+                        : Icons.inventory_2_outlined,
+                    size: 18,
+                    color: showArchived ? scheme.primary : null,
+                  ),
+                  onPressed: () => ref
+                      .read(appSettingsProvider.notifier)
+                      .setShowArchivedChats(!showArchived),
+                ),
+              ],
+            ),
+          ),
 
-          // Projects & Chat History List (like AntiGem Sidebar Chats)
+          // Chat History List
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              itemCount: projects.length + 1,
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-                    child: Text(
-                      'PROJECTS & SESSIONS',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 0.8,
-                      ),
+            child: groupByWorkspace && q.isEmpty
+                ? ListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
                     ),
-                  );
-                }
+                    itemCount: projects.length,
+                    itemBuilder: (context, index) {
+                      final proj = projects[index];
+                      final rawSessions = sessionsMap[proj.id] ?? const [];
+                      final sessions = rawSessions
+                          .where((s) => showArchived || !s.isArchived)
+                          .toList()
+                        ..sort((a, b) {
+                          if (a.isPinned != b.isPinned) {
+                            return a.isPinned ? -1 : 1;
+                          }
+                          return b.updatedAt.compareTo(a.updatedAt);
+                        });
+                      final isActiveProj = proj.id == activeProject?.id;
 
-                final proj = projects[index - 1];
-                final sessions = sessionsMap[proj.id] ?? const [];
-                final isActiveProj = proj.id == activeProject?.id;
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ListTile(
-                      dense: true,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      leading: Icon(
-                        proj.isExpanded
-                            ? Icons.folder_open_rounded
-                            : Icons.folder_outlined,
-                        size: 18,
-                        color: isActiveProj
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                      ),
-                      title: Text(
-                        proj.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelLarge?.copyWith(
-                          color: isActiveProj ? scheme.primary : scheme.onSurface,
-                        ),
-                      ),
-                      trailing: Icon(
-                        proj.isExpanded
-                            ? Icons.keyboard_arrow_down
-                            : Icons.keyboard_arrow_right,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      onTap: () => ref
-                          .read(workspaceProvider.notifier)
-                          .toggleProjectExpanded(proj.id),
-                    ),
-                    if (proj.isExpanded)
-                      for (final sess in sessions)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 14),
-                          child: ListTile(
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ListTile(
                             dense: true,
-                            selected: sess.id == activeSessionId,
-                            selectedTileColor: scheme.primaryContainer,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             leading: Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: 15,
-                              color: sess.id == activeSessionId
+                              proj.isExpanded
+                                  ? Icons.folder_open_rounded
+                                  : Icons.folder_outlined,
+                              size: 18,
+                              color: isActiveProj
                                   ? scheme.primary
                                   : scheme.onSurfaceVariant,
                             ),
                             title: Text(
-                              sess.title,
+                              proj.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: textTheme.bodySmall,
+                              style: textTheme.labelLarge?.copyWith(
+                                color: isActiveProj
+                                    ? scheme.primary
+                                    : scheme.onSurface,
+                              ),
                             ),
-                            onTap: () async {
-                              await ref
-                                  .read(workspaceProvider.notifier)
-                                  .selectProjectAndSession(
-                                    proj.id,
-                                    sessionId: sess.id,
-                                  );
-                              if (context.mounted) {
-                                _closeIfDrawer(context);
-                                navigationShell.goBranch(1);
-                              }
-                            },
+                            trailing: Icon(
+                              proj.isExpanded
+                                  ? Icons.keyboard_arrow_down
+                                  : Icons.keyboard_arrow_right,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            onTap: () => ref
+                                .read(workspaceProvider.notifier)
+                                .toggleProjectExpanded(proj.id),
                           ),
-                        ),
-                  ],
-                );
-              },
-            ),
+                          if (proj.isExpanded)
+                            for (final sess in sessions)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 12),
+                                child: _buildSessionTile(
+                                  sess,
+                                  sess.isArchived ? 'Archived' : null,
+                                  activeSessionId,
+                                ),
+                              ),
+                        ],
+                      );
+                    },
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    itemCount: q.isNotEmpty
+                        ? flatVisibleSessions.length
+                        : dateRows.length,
+                    itemBuilder: (context, index) {
+                      if (q.isNotEmpty) {
+                        final sess = flatVisibleSessions[index];
+                        return _buildSessionTile(
+                          sess,
+                          projectNames[sess.projectId],
+                          activeSessionId,
+                        );
+                      }
+                      final row = dateRows[index];
+                      if (row.headerLabel != null) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                          child: Text(
+                            row.headerLabel!,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                        );
+                      }
+                      return _buildSessionTile(
+                        row.session!,
+                        row.subtitle,
+                        activeSessionId,
+                      );
+                    },
+                  ),
           ),
 
           const Divider(height: 1),
 
-          // Workspace Tools Section (AntiGem Style)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Column(
+          // Workspace Tools Section (Scrollable compact navigation)
+          SizedBox(
+            height: 224,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               children: [
                 _SidebarNavTile(
                   icon: Icons.folder_copy_outlined,
                   label: 'Files & Code Editor',
-                  selected: navigationShell.currentIndex == 2,
+                  selected: widget.navigationShell.currentIndex == 2,
                   onTap: () {
                     _closeIfDrawer(context);
-                    navigationShell.goBranch(2);
+                    widget.navigationShell.goBranch(2);
                   },
                 ),
                 _SidebarNavTile(
@@ -339,21 +691,66 @@ class _AntiGemSidebar extends ConsumerWidget {
                   },
                 ),
                 _SidebarNavTile(
-                  icon: Icons.hub_outlined,
-                  label: 'AI Providers & MCP',
-                  selected: navigationShell.currentIndex == 3,
+                  icon: Icons.checklist_rtl_rounded,
+                  label: 'Notes & To-Do',
+                  selected: false,
                   onTap: () {
                     _closeIfDrawer(context);
-                    navigationShell.goBranch(3);
+                    context.push(AppRoutes.notes);
                   },
                 ),
                 _SidebarNavTile(
-                  icon: Icons.palette_outlined,
-                  label: 'Themes & Settings',
-                  selected: navigationShell.currentIndex == 4,
+                  icon: Icons.psychology_outlined,
+                  label: 'Memory & Checkpoints',
+                  selected: false,
                   onTap: () {
                     _closeIfDrawer(context);
-                    navigationShell.goBranch(4);
+                    context.push(AppRoutes.memory);
+                  },
+                ),
+                _SidebarNavTile(
+                  icon: Icons.color_lens_outlined,
+                  label: 'Theme Studio (Custom)',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.themeStudio);
+                  },
+                ),
+                _SidebarNavTile(
+                  icon: Icons.lan_outlined,
+                  label: 'AntiGem Bridge & SSH',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.bridge);
+                  },
+                ),
+                _SidebarNavTile(
+                  icon: Icons.network_check_rounded,
+                  label: 'API Network Inspector',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.networkInspector);
+                  },
+                ),
+                _SidebarNavTile(
+                  icon: Icons.hub_outlined,
+                  label: 'AI Providers & MCP',
+                  selected: widget.navigationShell.currentIndex == 3,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    widget.navigationShell.goBranch(3);
+                  },
+                ),
+                _SidebarNavTile(
+                  icon: Icons.settings_outlined,
+                  label: 'Themes & Settings',
+                  selected: widget.navigationShell.currentIndex == 4,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    widget.navigationShell.goBranch(4);
                   },
                 ),
               ],
@@ -364,11 +761,11 @@ class _AntiGemSidebar extends ConsumerWidget {
           InkWell(
             onTap: () {
               _closeIfDrawer(context);
-              navigationShell.goBranch(3);
+              widget.navigationShell.goBranch(3);
             },
             child: Container(
-              margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
                 color: pulse.obsidianElevated,
                 borderRadius: BorderRadius.circular(14),
@@ -425,6 +822,18 @@ class _AntiGemSidebar extends ConsumerWidget {
   }
 }
 
+class _DrawerRow {
+  const _DrawerRow.header(this.headerLabel)
+      : session = null,
+        subtitle = null;
+
+  const _DrawerRow.session(this.session, this.subtitle) : headerLabel = null;
+
+  final String? headerLabel;
+  final AgentSession? session;
+  final String? subtitle;
+}
+
 class _SidebarNavTile extends StatelessWidget {
   const _SidebarNavTile({
     required this.icon,
@@ -443,17 +852,18 @@ class _SidebarNavTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
       dense: true,
+      visualDensity: VisualDensity.compact,
       selected: selected,
       selectedTileColor: scheme.primaryContainer,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       leading: Icon(
         icon,
-        size: 19,
+        size: 18,
         color: selected ? scheme.primary : scheme.onSurfaceVariant,
       ),
       title: Text(
         label,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: selected ? scheme.primary : scheme.onSurface,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             ),

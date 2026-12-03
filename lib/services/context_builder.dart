@@ -36,6 +36,8 @@ class ContextBuilder {
     double compactionThreshold = 0.60,
     String? activeFilePath,
     String customInstructions = '',
+    String sessionCustomPrompt = '',
+    String memoryBlock = '',
   }) async {
     final files = await _fs.listAllFiles(projectRoot);
     final treePreview = files.isEmpty
@@ -66,11 +68,14 @@ ${activeFilePath != null ? '\nCurrently Open File: $activeFilePath' : ''}
 
 Current Plan Checklist:
 $todoSection
-${customInstructions.trim().isNotEmpty ? '\nProject Instructions:\n$customInstructions' : ''}
+${memoryBlock.trim().isNotEmpty ? '\nPersistent Agent Memory:\n$memoryBlock' : ''}
+${customInstructions.trim().isNotEmpty ? '\nGlobal Instructions:\n$customInstructions' : ''}
+${sessionCustomPrompt.trim().isNotEmpty ? '\nSession Custom System Prompt:\n$sessionCustomPrompt' : ''}
 
 Rules:
 - Keep all file paths relative to the project root (no leading / or ..).
 - Prefer surgical edit_file for existing files when making targeted changes; use write_file for new files or full rewrites.
+- Use save_memory when the user states a persistent preference, architectural decision, or rule to remember across chats.
 - Always verify web projects with preview_check or run_command(validate) before calling finish.
 ''';
 

@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../screens/agent_screen.dart';
+import '../../screens/bridge_screen.dart';
 import '../../screens/code_editor_screen.dart';
 import '../../screens/diff_viewer_screen.dart';
 import '../../screens/files_screen.dart';
 import '../../screens/home_screen.dart';
+import '../../screens/memory_checkpoints_screen.dart';
+import '../../screens/network_inspector_screen.dart';
+import '../../screens/notes_screen.dart';
 import '../../screens/preview_screen.dart';
 import '../../screens/providers_screen.dart';
 import '../../screens/settings_screen.dart';
 import '../../screens/terminal_screen.dart';
+import '../../screens/theme_studio_screen.dart';
 import '../../widgets/app_shell.dart';
 
 class AppRoutes {
@@ -23,6 +28,11 @@ class AppRoutes {
   static const diff = '/diff';
   static const preview = '/preview';
   static const terminal = '/terminal';
+  static const notes = '/notes';
+  static const memory = '/memory';
+  static const themeStudio = '/themes';
+  static const bridge = '/bridge';
+  static const networkInspector = '/network-inspector';
 }
 
 class DiffViewerArgs {
@@ -118,6 +128,31 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.terminal,
       builder: (context, state) => const TerminalScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.notes,
+      builder: (context, state) => const NotesScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.memory,
+      builder: (context, state) => const MemoryCheckpointsScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.themeStudio,
+      builder: (context, state) => const ThemeStudioScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.bridge,
+      builder: (context, state) => const BridgeScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.networkInspector,
+      builder: (context, state) => const NetworkInspectorScreen(),
     ),
   ],
 );

@@ -1,0 +1,380 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+import '../core/theme/app_theme.dart';
+import '../models/feature_models.dart';
+import '../providers/app_providers.dart';
+import '../services/bridge_client.dart';
+
+class BridgeScreen extends ConsumerStatefulWidget {
+  const BridgeScreen({super.key});
+
+  @override
+  ConsumerState<BridgeScreen> createState() => _BridgeScreenState();
+}
+
+class _BridgeScreenState extends ConsumerState<BridgeScreen> {
+  static const _uuid = Uuid();
+  Map<String, Object?>? _remoteInfo;
+
+  Future<void> _openProfileDialog({BridgeProfile? existing}) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final urlCtrl = TextEditingController(
+      text: existing?.baseUrl ?? 'http://127.0.0.1:41925',
+    );
+    final keyCtrl = TextEditingController();
+    final sshHostCtrl = TextEditingController(text: existing?.sshHost ?? '');
+    final sshPortCtrl = TextEditingController(
+      text: '${existing?.sshPort ?? 22}',
+    );
+    final sshUserCtrl = TextEditingController(text: existing?.sshUser ?? '');
+    var mode = existing?.mode ?? 'bridge';
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(existing == null ? 'Add Bridge / Remote' : 'Edit Profile'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'bridge', label: Text('Go Bridge')),
+                    ButtonSegment(
+                      value: 'ssh_tunnel',
+                      label: Text('SSH Tunnel'),
+                    ),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (s) =>
+                      setDialogState(() => mode = s.first),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Profile Name',
+                    hintText: 'Termux Local Bridge / My VPS',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: urlCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Bridge HTTP URL',
+                    hintText: 'http://127.0.0.1:41925',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: keyCtrl,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: existing?.hasKey == true
+                        ? 'Bearer / Bridge Key (leave blank to keep)'
+                        : 'Bearer / Bridge Key (Optional)',
+                  ),
+                ),
+                if (mode == 'ssh_tunnel') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: sshUserCtrl,
+                    decoration: const InputDecoration(labelText: 'SSH User'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: sshHostCtrl,
+                    decoration: const InputDecoration(labelText: 'SSH Host / IP'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: sshPortCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'SSH Port'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final profile = BridgeProfile(
+                  id: existing?.id ?? _uuid.v4(),
+                  name: nameCtrl.text.trim().isEmpty
+                      ? 'Bridge Profile'
+                      : nameCtrl.text.trim(),
+                  baseUrl: urlCtrl.text.trim().isEmpty
+                      ? 'http://127.0.0.1:41925'
+                      : urlCtrl.text.trim(),
+                  mode: mode,
+                  sshHost: sshHostCtrl.text.trim(),
+                  sshPort: int.tryParse(sshPortCtrl.text.trim()) ?? 22,
+                  sshUser: sshUserCtrl.text.trim(),
+                  isActive: existing?.isActive ?? true,
+                  hasKey: existing?.hasKey ?? false,
+                  lastStatus: existing?.lastStatus ?? 'Ready to test',
+                );
+                await ref.read(bridgeProvider.notifier).saveProfile(
+                      profile,
+                      apiKey: keyCtrl.text.trim().isEmpty
+                          ? null
+                          : keyCtrl.text.trim(),
+                    );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    nameCtrl.dispose();
+    urlCtrl.dispose();
+    keyCtrl.dispose();
+    sshHostCtrl.dispose();
+    sshPortCtrl.dispose();
+    sshUserCtrl.dispose();
+  }
+
+  Future<void> _testAndFetch(BridgeProfile profile) async {
+    final res = await ref.read(bridgeProvider.notifier).testProfile(profile);
+    if (!mounted) return;
+    setState(() => _remoteInfo = res.rawJson);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(res.message)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bridgeState = ref.watch(bridgeProvider);
+    final active = bridgeState.activeProfile;
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final pulse = context.pulseColors;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('AntiGem Bridge & SSH'),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openProfileDialog(),
+        icon: const Icon(Icons.add_link_rounded),
+        label: const Text('Add Bridge'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.lan_outlined, color: scheme.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'AntiGem Go Bridge Connector',
+                          style: textTheme.titleSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Connect CodePulse Studio to a running `agy_ide_bridge` instance (local Termux port 41925 or remote PC/VPS over SSH port-forward).',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (active != null && active.mode == 'ssh_tunnel' && active.sshHost.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: pulse.codeBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SelectableText(
+                              BridgeClient.buildSshTunnelCommand(
+                                sshUser: active.sshUser,
+                                sshHost: active.sshHost,
+                                sshPort: active.sshPort,
+                              ),
+                              style: pulse.monoStyle(
+                                context,
+                                color: pulse.codeText,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Copy SSH Tunnel Command',
+                            icon: Icon(
+                              Icons.copy_rounded,
+                              size: 18,
+                              color: pulse.codeText,
+                            ),
+                            onPressed: () {
+                              Clipboard.setData(
+                                ClipboardData(
+                                  text: BridgeClient.buildSshTunnelCommand(
+                                    sshUser: active.sshUser,
+                                    sshHost: active.sshHost,
+                                    sshPort: active.sshPort,
+                                  ),
+                                ),
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Copied SSH tunnel command'),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final profile in bridgeState.profiles)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          profile.isActive
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                          color: profile.isActive
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => ref
+                                .read(bridgeProvider.notifier)
+                                .setActive(profile.id),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  profile.name,
+                                  style: textTheme.titleSmall,
+                                ),
+                                Text(
+                                  profile.baseUrl,
+                                  style: pulse.monoStyle(
+                                    context,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Edit',
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          onPressed: () =>
+                              _openProfileDialog(existing: profile),
+                        ),
+                        if (bridgeState.profiles.length > 1)
+                          IconButton(
+                            tooltip: 'Delete',
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: scheme.error,
+                            ),
+                            onPressed: () => ref
+                                .read(bridgeProvider.notifier)
+                                .deleteProfile(profile.id),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            profile.lastStatus,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: profile.lastStatus.startsWith('Connected') ||
+                                      profile.lastStatus.startsWith('Bridge online')
+                                  ? pulse.emeraldSuccess
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: bridgeState.testing
+                              ? null
+                              : () => _testAndFetch(profile),
+                          icon: bridgeState.testing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.health_and_safety_outlined,
+                                  size: 16),
+                          label: const Text('Test Health'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (_remoteInfo != null) ...[
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Last Bridge Health Payload', style: textTheme.labelLarge),
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      _remoteInfo.toString(),
+                      style: pulse.monoStyle(context),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

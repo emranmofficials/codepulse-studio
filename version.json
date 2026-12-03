@@ -1,18 +1,20 @@
 {
-  "version_code": 1,
-  "version_name": "1.0.0",
+  "version_code": 2,
+  "version_name": "1.1.0",
   "min_supported_version_code": 1,
   "changelog": [
-    "Initial release of CodePulse Studio with Autonomous Multi-Provider Coding Agent (Build, Plan, Supervised modes)",
-    "AntiGem UI/UX design system with Drawer-first navigation and 5 built-in themes (Graphite, Discord Dark, Amber Night, Obsidian, Porcelain)",
-    "121+ AI Providers + Custom Provider Builder with Android Keystore Vault & MCP Server support",
-    "Multi-Project File IDE, syntax-highlighted Code Editor, Unified Diff Viewer, Live WebView Preview with JS Console, and 17-command Workspace Shell",
-    "In-app OTA self-updater powered by version.json and GitHub Releases"
+    "Chat & Drawer Pro: Live chat search, Workspace vs Date grouping, Pin/Archive/Rename/Fork/Export/Import chats, Per-chat Custom System Prompts & Slash Commands (/review, /fix, /plan, /test, /refactor, /explain, /security, /remember, /compact)",
+    "Persistent Agent Memory (Global & Project .codepulse/memory.md) + save_memory AI tool",
+    "Workspace Checkpoints & One-Tap Snapshot Rollback",
+    "Built-in Notes & To-Do Manager with Ask Agent integration",
+    "Theme Studio with Custom Theme Creator, WCAG contrast adjustment, and JSON Import/Export",
+    "Code Editor Pro: Pinch-to-Zoom font persistence, Find & Replace, Go to Line, and Word Wrap toggle",
+    "AntiGem Go Bridge & SSH Tunnel Connector + API Network Inspector with automatic credential redaction"
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 1,
-    "version_name": "1.0.0",
+    "version_code": 2,
+    "version_name": "1.1.0",
     "changelog": []
   }
 }

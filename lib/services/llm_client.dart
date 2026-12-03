@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/agent_models.dart';
 import '../models/provider_models.dart';
+import 'network_inspector.dart';
 import 'tool_json_repairer.dart';
 
 class LlmToolCall {
@@ -53,9 +54,14 @@ class LlmStreamDelta {
 /// Google Gemini API (streaming & native functionCall/functionResponse),
 /// and Anthropic Messages API (streaming & native tool_use/tool_result + Vision).
 class LlmClient {
-  LlmClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
+  LlmClient({
+    http.Client? httpClient,
+    NetworkInspectorService? inspector,
+  })  : _http = httpClient ?? http.Client(),
+        _inspector = inspector;
 
   final http.Client _http;
+  final NetworkInspectorService? _inspector;
 
   Future<({bool ok, String message})> testConnection({
     required AiProviderConfig provider,
@@ -146,37 +152,71 @@ class LlmClient {
     void Function(LlmStreamDelta delta)? onDelta,
     bool Function()? isCancelled,
   }) async {
-    switch (provider.apiFormat) {
-      case ApiFormat.gemini:
-        return _callGemini(
-          provider: provider,
-          apiKey: apiKey,
-          systemPrompt: systemPrompt,
-          messages: messages,
-          tools: tools,
-          onDelta: onDelta,
-          isCancelled: isCancelled,
-        );
-      case ApiFormat.anthropic:
-        return _callAnthropic(
-          provider: provider,
-          apiKey: apiKey,
-          systemPrompt: systemPrompt,
-          messages: messages,
-          tools: tools,
-          onDelta: onDelta,
-          isCancelled: isCancelled,
-        );
-      case ApiFormat.openAiChat:
-        return _callOpenAi(
-          provider: provider,
-          apiKey: apiKey,
-          systemPrompt: systemPrompt,
-          messages: messages,
-          tools: tools,
-          onDelta: onDelta,
-          isCancelled: isCancelled,
-        );
+    final sw = Stopwatch()..start();
+    final endpointPath = switch (provider.apiFormat) {
+      ApiFormat.gemini => '/models/${provider.selectedModel}:streamGenerateContent',
+      ApiFormat.anthropic => '/messages',
+      ApiFormat.openAiChat => '/chat/completions',
+    };
+    final fullUrl =
+        '${provider.baseUrl.replaceAll(RegExp(r'/+$'), '')}$endpointPath';
+    try {
+      final res = switch (provider.apiFormat) {
+        ApiFormat.gemini => await _callGemini(
+            provider: provider,
+            apiKey: apiKey,
+            systemPrompt: systemPrompt,
+            messages: messages,
+            tools: tools,
+            onDelta: onDelta,
+            isCancelled: isCancelled,
+          ),
+        ApiFormat.anthropic => await _callAnthropic(
+            provider: provider,
+            apiKey: apiKey,
+            systemPrompt: systemPrompt,
+            messages: messages,
+            tools: tools,
+            onDelta: onDelta,
+            isCancelled: isCancelled,
+          ),
+        ApiFormat.openAiChat => await _callOpenAi(
+            provider: provider,
+            apiKey: apiKey,
+            systemPrompt: systemPrompt,
+            messages: messages,
+            tools: tools,
+            onDelta: onDelta,
+            isCancelled: isCancelled,
+          ),
+      };
+      sw.stop();
+      _inspector?.record(
+        source: 'LLM',
+        method: 'POST',
+        url: fullUrl,
+        statusCode: 200,
+        durationMs: sw.elapsedMilliseconds,
+        headers: _buildHeaders(provider, apiKey),
+        requestBody:
+            'model=${provider.selectedModel} turns=${messages.length} tools=${tools.length}',
+        responseBody:
+            'finish=${res.finishReason} in=${res.promptTokens} out=${res.completionTokens} toolCalls=${res.toolCalls.length}\n${res.content}',
+      );
+      return res;
+    } catch (e) {
+      sw.stop();
+      _inspector?.record(
+        source: 'LLM',
+        method: 'POST',
+        url: fullUrl,
+        durationMs: sw.elapsedMilliseconds,
+        headers: _buildHeaders(provider, apiKey),
+        requestBody:
+            'model=${provider.selectedModel} turns=${messages.length} tools=${tools.length}',
+        error: e.toString(),
+      );
+      rethrow;
     }
   }
 

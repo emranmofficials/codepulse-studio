@@ -3,10 +3,12 @@ import 'package:uuid/uuid.dart';
 import '../core/storage/database_service.dart';
 import '../core/storage/sandboxed_fs.dart';
 import '../models/agent_models.dart';
+import '../models/feature_models.dart';
 import '../models/provider_models.dart';
 import 'context_builder.dart';
 import 'llm_client.dart';
 import 'mcp_client.dart';
+import 'memory_service.dart';
 import 'shell_executor.dart';
 import 'surgical_edit_engine.dart';
 import 'tool_json_repairer.dart';
@@ -90,12 +92,14 @@ class AgentRuntime {
     required ContextBuilder contextBuilder,
     required LlmClient llm,
     required McpClient mcp,
+    MemoryService? memory,
   })  : _fs = fs,
         _db = db,
         _shell = shell,
         _contextBuilder = contextBuilder,
         _llm = llm,
-        _mcp = mcp;
+        _mcp = mcp,
+        _memory = memory;
 
   final SandboxedFileSystem _fs;
   final DatabaseService _db;
@@ -103,6 +107,7 @@ class AgentRuntime {
   final ContextBuilder _contextBuilder;
   final LlmClient _llm;
   final McpClient _mcp;
+  final MemoryService? _memory;
 
   static const _uuid = Uuid();
 
@@ -167,6 +172,22 @@ class AgentRuntime {
             },
           },
           'required': ['todos'],
+        },
+      ),
+      _fnSchema(
+        'save_memory',
+        'Save a persistent fact, decision, or coding preference to global or project Markdown memory.',
+        {
+          'type': 'object',
+          'properties': {
+            'scope': {
+              'type': 'string',
+              'enum': ['project', 'global'],
+            },
+            'title': {'type': 'string'},
+            'content': {'type': 'string'},
+          },
+          'required': ['title', 'content'],
         },
       ),
       _fnSchema(
@@ -266,6 +287,7 @@ class AgentRuntime {
     required bool autoVerify,
     required AgentRunCallbacks callbacks,
     String customInstructions = '',
+    String sessionCustomPrompt = '',
   }) async {
     final startedAt = DateTime.now();
     final touchedFiles = <String>{};
@@ -332,6 +354,8 @@ class AgentRuntime {
           );
         }
 
+        final memoryBlock =
+            await _memory?.formatPromptMemoryBlock(projectId: projectId) ?? '';
         final ctx = await _contextBuilder.build(
           projectName: projectName,
           projectRoot: projectRoot,
@@ -341,6 +365,8 @@ class AgentRuntime {
           contextWindow: provider.contextWindow,
           compactionThreshold: compactionThreshold,
           customInstructions: customInstructions,
+          sessionCustomPrompt: sessionCustomPrompt,
+          memoryBlock: memoryBlock,
         );
 
         if (ctx.wasCompacted) {
@@ -821,6 +847,30 @@ class AgentRuntime {
             output: 'Updated plan checklist (${parsed.length} items).',
             shortNote: '${parsed.length} todos',
             isError: false,
+          );
+
+        case 'save_memory':
+          final scope = MemoryScope.fromId(args['scope'] as String?);
+          final title = (args['title'] as String?) ?? 'Agent Note';
+          final content = (args['content'] as String?) ?? '';
+          if (_memory != null && content.trim().isNotEmpty) {
+            await _memory.saveMemory(
+              scope: scope,
+              projectId: projectId,
+              projectRoot: projectRoot,
+              title: title,
+              content: content,
+            );
+            return (
+              output: 'Saved ${scope.name} memory "$title".',
+              shortNote: 'saved memory',
+              isError: false,
+            );
+          }
+          return (
+            output: 'Memory not saved (empty content or service unavailable).',
+            shortNote: 'memory skipped',
+            isError: true,
           );
 
         case 'finish':

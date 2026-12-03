@@ -1,7 +1,13 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:codepulse_studio/core/theme/app_theme.dart';
+import 'package:codepulse_studio/models/agent_models.dart';
 import 'package:codepulse_studio/services/agent_runtime.dart';
 import 'package:codepulse_studio/services/app_update_service.dart';
+import 'package:codepulse_studio/services/bridge_client.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
+import 'package:codepulse_studio/services/network_inspector.dart';
+import 'package:codepulse_studio/services/prompt_expander.dart';
 import 'package:codepulse_studio/services/provider_catalog.dart';
 import 'package:codepulse_studio/services/surgical_edit_engine.dart';
 import 'package:codepulse_studio/services/tool_json_repairer.dart';
@@ -185,6 +191,100 @@ void main() {
         betaEnabled: false,
       );
       expect(info, isNull);
+    });
+  });
+
+  group('PromptExpander', () {
+    test('matches slash prefixes and expands /plan and /remember', () {
+      final matches = PromptExpander.matchPrefix('/re');
+      expect(matches.map((m) => m.command), containsAll(['/review', '/refactor', '/remember']));
+
+      final planRes = PromptExpander.expand('/plan auth flow');
+      expect(planRes.matchedCommand, '/plan');
+      expect(planRes.suggestedMode, ExecutionMode.plan);
+      expect(planRes.expandedPrompt, contains('auth flow'));
+
+      final memRes = PromptExpander.expand('/remember Always use Riverpod select()');
+      expect(memRes.memoryToSave, 'Always use Riverpod select()');
+    });
+  });
+
+  group('ThemeStudio & Contrast', () {
+    test('adjusts low contrast colors to meet minimum WCAG ratio', () {
+      const darkBg = Color(0xFF141414);
+      const tooDarkFg = Color(0xFF1F1F1F);
+      final adjusted = AppTheme.readableColor(tooDarkFg, darkBg, minContrast: 3.0);
+      expect(AppTheme.contrastRatio(adjusted, darkBg), greaterThanOrEqualTo(3.0));
+    });
+
+    test('round-trips AntiGemThemePreset JSON serialization', () {
+      final preset = AppTheme.presets.first;
+      final json = preset.toJson();
+      final decoded = AntiGemThemePreset.fromJson(json);
+      expect(decoded.name, preset.name);
+      expect(decoded.isDark, preset.isDark);
+      expect(decoded.isBuiltIn, isFalse);
+    });
+  });
+
+  group('NetworkInspectorService', () {
+    test('redacts sensitive headers and query keys', () {
+      final inspector = NetworkInspectorService();
+      inspector.record(
+        source: 'LLM',
+        method: 'POST',
+        url: 'https://example.com/v1/models?key=SECRET12345',
+        statusCode: 200,
+        durationMs: 42,
+        headers: {
+          'Authorization': 'Bearer super_secret_token_999',
+          'Content-Type': 'application/json',
+        },
+        requestBody: '{"ok":true}',
+        responseBody: '{"result":1}',
+      );
+      expect(inspector.entries.length, 1);
+      final entry = inspector.entries.first;
+      expect(entry.url, isNot(contains('SECRET12345')));
+      expect(entry.requestHeaders['Authorization'], isNot(contains('super_secret_token_999')));
+      expect(entry.requestHeaders['Content-Type'], 'application/json');
+    });
+  });
+
+  group('ChatExportCodec & BridgeClient', () {
+    test('round-trips exported chat session and builds ssh tunnel command', () {
+      final now = DateTime(2026, 12, 3, 7, 30);
+      final sess = AgentSession(
+        id: 's1',
+        projectId: 'p1',
+        title: 'Demo Chat',
+        createdAt: now,
+        updatedAt: now,
+        mode: ExecutionMode.plan,
+        customSystemPrompt: 'Be concise',
+      );
+      final msgs = [
+        ChatMessage(
+          id: 'm1',
+          sessionId: 's1',
+          role: MessageRole.user,
+          content: 'Hello',
+          createdAt: now,
+        ),
+      ];
+      final encoded = ChatExportCodec.encodeSession(session: sess, messages: msgs);
+      final decoded = ChatExportCodec.decodeSession(encoded);
+      expect(decoded.title, 'Demo Chat');
+      expect(decoded.mode, ExecutionMode.plan);
+      expect(decoded.customSystemPrompt, 'Be concise');
+      expect(decoded.rawMessages.length, 1);
+
+      final sshCmd = BridgeClient.buildSshTunnelCommand(
+        sshUser: 'ubuntu',
+        sshHost: '1.2.3.4',
+        sshPort: 2222,
+      );
+      expect(sshCmd, 'ssh -N -L 41925:127.0.0.1:41925 -p 2222 ubuntu@1.2.3.4');
     });
   });
 }

@@ -243,6 +243,10 @@ class AgentSession {
     this.todos = const [],
     this.mode = ExecutionMode.build,
     this.compactionCount = 0,
+    this.isPinned = false,
+    this.isArchived = false,
+    this.parentSessionId,
+    this.customSystemPrompt = '',
   });
 
   final String id;
@@ -253,6 +257,10 @@ class AgentSession {
   final List<PlanTodo> todos;
   final ExecutionMode mode;
   final int compactionCount;
+  final bool isPinned;
+  final bool isArchived;
+  final String? parentSessionId;
+  final String customSystemPrompt;
 
   AgentSession copyWith({
     String? title,
@@ -260,6 +268,10 @@ class AgentSession {
     List<PlanTodo>? todos,
     ExecutionMode? mode,
     int? compactionCount,
+    bool? isPinned,
+    bool? isArchived,
+    String? parentSessionId,
+    String? customSystemPrompt,
   }) {
     return AgentSession(
       id: id,
@@ -270,6 +282,10 @@ class AgentSession {
       todos: todos ?? this.todos,
       mode: mode ?? this.mode,
       compactionCount: compactionCount ?? this.compactionCount,
+      isPinned: isPinned ?? this.isPinned,
+      isArchived: isArchived ?? this.isArchived,
+      parentSessionId: parentSessionId ?? this.parentSessionId,
+      customSystemPrompt: customSystemPrompt ?? this.customSystemPrompt,
     );
   }
 
@@ -282,6 +298,10 @@ class AgentSession {
         'todos_json': jsonEncode(todos.map((t) => t.toJson()).toList()),
         'mode': mode.name,
         'compaction_count': compactionCount,
+        'is_pinned': isPinned ? 1 : 0,
+        'is_archived': isArchived ? 1 : 0,
+        'parent_session_id': parentSessionId,
+        'custom_system_prompt': customSystemPrompt,
       };
 
   factory AgentSession.fromMap(Map<String, Object?> map) {
@@ -299,6 +319,74 @@ class AgentSession {
               .toList(),
       mode: ExecutionMode.fromId(map['mode'] as String?),
       compactionCount: (map['compaction_count'] as int?) ?? 0,
+      isPinned: ((map['is_pinned'] as int?) ?? 0) == 1,
+      isArchived: ((map['is_archived'] as int?) ?? 0) == 1,
+      parentSessionId: map['parent_session_id'] as String?,
+      customSystemPrompt: (map['custom_system_prompt'] as String?) ?? '',
+    );
+  }
+}
+
+/// Portable JSON export/import codec for sharing chats (AntiGem-compatible).
+class ChatExportCodec {
+  ChatExportCodec._();
+
+  static String encodeSession({
+    required AgentSession session,
+    required List<ChatMessage> messages,
+  }) {
+    return const JsonEncoder.withIndent('  ').convert({
+      'format': 'codepulse_chat_v1',
+      'exported_at': DateTime.now().toIso8601String(),
+      'session': {
+        'title': session.title,
+        'mode': session.mode.name,
+        'custom_system_prompt': session.customSystemPrompt,
+        'todos': session.todos.map((t) => t.toJson()).toList(),
+      },
+      'messages': messages
+          .map(
+            (m) => {
+              'role': m.role.name,
+              'content': m.content,
+              'created_at': m.createdAt.millisecondsSinceEpoch,
+              'status': m.status.name,
+              if (m.thinking != null) 'thinking': m.thinking,
+            },
+          )
+          .toList(),
+    });
+  }
+
+  static ({
+    String title,
+    ExecutionMode mode,
+    String customSystemPrompt,
+    List<PlanTodo> todos,
+    List<Map<String, Object?>> rawMessages,
+  }) decodeSession(String rawJson) {
+    final map = Map<String, Object?>.from(jsonDecode(rawJson) as Map);
+    final sessMap = map['session'] is Map
+        ? Map<String, Object?>.from(map['session'] as Map)
+        : <String, Object?>{};
+    final todosRaw = (sessMap['todos'] as List?) ?? const [];
+    final todos = todosRaw
+        .whereType<Map>()
+        .map((e) => PlanTodo.fromJson(Map<String, Object?>.from(e)))
+        .toList();
+    final msgsRaw = ((map['messages'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, Object?>.from(e))
+        .toList();
+    return (
+      title: (sessMap['title'] as String?)?.trim().isNotEmpty == true
+          ? (sessMap['title'] as String).trim()
+          : 'Imported Chat',
+      mode: ExecutionMode.fromId(sessMap['mode'] as String?),
+      customSystemPrompt:
+          (sessMap['custom_system_prompt'] as String?) ?? '',
+      todos: todos,
+      rawMessages: msgsRaw,
     );
   }
 }

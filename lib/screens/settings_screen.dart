@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:local_auth/local_auth.dart';
+import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
 import '../providers/app_providers.dart';
@@ -140,7 +142,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final preset in AppTheme.presets)
+                        for (final preset in AppTheme.allThemes(settings.customThemes))
                           ChoiceChip(
                             avatar: Container(
                               width: 14,
@@ -175,6 +177,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             },
                           ),
                       ],
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => context.push(AppRoutes.themeStudio),
+                        icon: const Icon(Icons.color_lens_outlined, size: 18),
+                        label: const Text('Open Theme Studio (Custom / JSON)'),
+                      ),
                     ),
                   ],
                 ),
@@ -444,6 +455,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         await _checkNow(betaOverride: true);
                       }
                     },
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            Text('AntiGem Modules & Diagnostics', style: textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text('API Network Inspector'),
+                    subtitle: const Text(
+                      'Capture masked LLM, MCP & Bridge HTTP calls',
+                    ),
+                    value: settings.networkInspectorEnabled,
+                    onChanged: (v) => ref
+                        .read(appSettingsProvider.notifier)
+                        .setNetworkInspectorEnabled(v),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.network_check_rounded),
+                    title: const Text('Open Network Inspector'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.networkInspector),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.lan_outlined),
+                    title: const Text('AntiGem Go Bridge & SSH'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.bridge),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.psychology_outlined),
+                    title: const Text('Agent Memory & Checkpoints'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.memory),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.checklist_rtl_rounded),
+                    title: const Text('Notes & To-Do Manager'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.notes),
                   ),
                 ],
               ),

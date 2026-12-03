@@ -10,7 +10,9 @@ import 'package:uuid/uuid.dart';
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
+import '../models/feature_models.dart';
 import '../providers/app_providers.dart';
+import '../services/prompt_expander.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/codepulse_logo.dart';
 import '../widgets/inline_file_card.dart';
@@ -29,14 +31,112 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
   final _retryCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final List<Attachment> _pendingAttachments = [];
+  List<SlashCommandDef> _slashMatches = const [];
   static const _uuid = Uuid();
 
   @override
+  void initState() {
+    super.initState();
+    _promptCtrl.addListener(_handlePromptChanged);
+  }
+
+  void _handlePromptChanged() {
+    final matches = PromptExpander.matchPrefix(_promptCtrl.text);
+    if (matches.length != _slashMatches.length) {
+      setState(() => _slashMatches = matches);
+    }
+  }
+
+  @override
   void dispose() {
+    _promptCtrl.removeListener(_handlePromptChanged);
     _promptCtrl.dispose();
     _retryCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _showSessionPromptDialog(AgentSession? session) async {
+    if (session == null) return;
+    final ctrl = TextEditingController(text: session.customSystemPrompt);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Chat Custom System Prompt'),
+        content: TextField(
+          controller: ctrl,
+          minLines: 4,
+          maxLines: 8,
+          decoration: const InputDecoration(
+            hintText: 'Extra instructions for this chat session only…',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await ref
+                  .read(workspaceProvider.notifier)
+                  .updateSessionCustomPrompt(
+                    session.projectId,
+                    session.id,
+                    ctrl.text,
+                  );
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+  }
+
+  Future<void> _showImportChatDialog() async {
+    final proj = ref.read(workspaceProvider).activeProject;
+    if (proj == null) return;
+    final jsonCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Import Shared Chat JSON'),
+        content: TextField(
+          controller: jsonCtrl,
+          minLines: 5,
+          maxLines: 10,
+          decoration: const InputDecoration(
+            hintText: 'Paste exported CodePulse chat JSON…',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await ref
+                    .read(workspaceProvider.notifier)
+                    .importSessionJson(proj.id, jsonCtrl.text);
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              } catch (e) {
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text('Import failed: $e')),
+                  );
+                }
+              }
+            },
+            child: const Text('Import'),
+          ),
+        ],
+      ),
+    );
+    jsonCtrl.dispose();
   }
 
   Future<void> _pickImage() async {
@@ -265,6 +365,84 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                     .createSession(activeProject.id),
             icon: const Icon(Icons.edit_square, size: 20),
           ),
+          PopupMenuButton<String>(
+            tooltip: 'Chat Actions',
+            onSelected: (action) async {
+              if (activeProject == null || activeSession == null) return;
+              switch (action) {
+                case 'pin':
+                  await ref
+                      .read(workspaceProvider.notifier)
+                      .togglePinSession(activeProject.id, activeSession.id);
+                case 'fork':
+                  await ref
+                      .read(workspaceProvider.notifier)
+                      .forkSession(activeProject.id, activeSession.id);
+                case 'prompt':
+                  await _showSessionPromptDialog(activeSession);
+                case 'checkpoint':
+                  final snap = await ref
+                      .read(checkpointsProvider.notifier)
+                      .createCheckpoint(label: 'From ${activeSession.title}');
+                  if (snap != null && mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Saved checkpoint (${snap.filesCount} files)',
+                        ),
+                      ),
+                    );
+                  }
+                case 'export':
+                  final exported = await ref
+                      .read(workspaceProvider.notifier)
+                      .exportSessionJson(activeSession.id);
+                  if (exported != null && mounted) {
+                    await Clipboard.setData(ClipboardData(text: exported));
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Copied chat JSON')),
+                    );
+                  }
+                case 'import':
+                  await _showImportChatDialog();
+                case 'clear':
+                  await ref.read(agentSessionProvider.notifier).clearChat();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'pin',
+                child: Text(
+                  activeSession?.isPinned == true ? 'Unpin Chat' : 'Pin Chat',
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'fork',
+                child: Text('Fork Chat'),
+              ),
+              const PopupMenuItem(
+                value: 'prompt',
+                child: Text('Custom System Prompt…'),
+              ),
+              const PopupMenuItem(
+                value: 'checkpoint',
+                child: Text('Save Workspace Checkpoint'),
+              ),
+              const PopupMenuItem(
+                value: 'export',
+                child: Text('Export Chat JSON'),
+              ),
+              const PopupMenuItem(
+                value: 'import',
+                child: Text('Import Shared Chat…'),
+              ),
+              const PopupMenuItem(
+                value: 'clear',
+                child: Text('Clear Messages'),
+              ),
+            ],
+          ),
         ],
       ),
       body: Column(
@@ -406,6 +584,30 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                     label: Text(att.name),
                     onDeleted: () {
                       setState(() => _pendingAttachments.removeAt(index));
+                    },
+                  );
+                },
+              ),
+            ),
+
+          if (_slashMatches.isNotEmpty)
+            SizedBox(
+              height: 44,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                scrollDirection: Axis.horizontal,
+                itemCount: _slashMatches.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final cmd = _slashMatches[index];
+                  return ActionChip(
+                    avatar: const Icon(Icons.bolt_rounded, size: 16),
+                    label: Text('${cmd.command} · ${cmd.title}'),
+                    onPressed: () {
+                      _promptCtrl.text = '${cmd.command} ';
+                      _promptCtrl.selection = TextSelection.collapsed(
+                        offset: _promptCtrl.text.length,
+                      );
                     },
                   );
                 },

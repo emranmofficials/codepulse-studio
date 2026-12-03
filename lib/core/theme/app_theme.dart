@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -121,7 +124,11 @@ class CodePulseColors extends ThemeExtension<CodePulseColors> {
     return CodePulseColors(
       obsidianCanvas: Color.lerp(obsidianCanvas, other.obsidianCanvas, t)!,
       obsidianPanel: Color.lerp(obsidianPanel, other.obsidianPanel, t)!,
-      obsidianElevated: Color.lerp(obsidianElevated, other.obsidianElevated, t)!,
+      obsidianElevated: Color.lerp(
+        obsidianElevated,
+        other.obsidianElevated,
+        t,
+      )!,
       userBubble: Color.lerp(userBubble, other.userBubble, t)!,
       thinkingBg: Color.lerp(thinkingBg, other.thinkingBg, t)!,
       codeBg: Color.lerp(codeBg, other.codeBg, t)!,
@@ -152,6 +159,7 @@ class AntiGemThemePreset {
     required this.isDark,
     required this.colorScheme,
     required this.tokens,
+    this.isBuiltIn = true,
   });
 
   final String id;
@@ -160,11 +168,149 @@ class AntiGemThemePreset {
   final bool isDark;
   final ColorScheme colorScheme;
   final CodePulseColors tokens;
+  final bool isBuiltIn;
+
+  static String _hex(Color c) =>
+      '#${c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
+
+  static Color _parseHex(Object? raw, Color fallback) {
+    if (raw is int) return Color(raw);
+    if (raw is String) {
+      var s = raw.trim().replaceFirst('#', '');
+      if (s.length == 6) s = 'FF$s';
+      final val = int.tryParse(s, radix: 16);
+      if (val != null) return Color(val);
+    }
+    return fallback;
+  }
+
+  Map<String, Object?> toJson() => {
+    'format': 'codepulse_theme_v1',
+    'id': id,
+    'name': name,
+    'about': description,
+    'dark': isDark,
+    'colors': {
+      'primary': _hex(colorScheme.primary),
+      'secondary': _hex(colorScheme.secondary),
+      'surface': _hex(colorScheme.surface),
+      'onSurface': _hex(colorScheme.onSurface),
+      'panel': _hex(tokens.obsidianPanel),
+      'elevated': _hex(tokens.obsidianElevated),
+      'codeBg': _hex(tokens.codeBg),
+      'codeText': _hex(tokens.codeText),
+      'syntaxKeyword': _hex(tokens.syntaxKeyword),
+      'syntaxString': _hex(tokens.syntaxString),
+      'syntaxComment': _hex(tokens.syntaxComment),
+    },
+  };
+
+  static AntiGemThemePreset fromJson(Map<String, Object?> map) {
+    final isDark = (map['dark'] as bool?) ?? true;
+    final colors = map['colors'] is Map
+        ? Map<String, Object?>.from(map['colors'] as Map)
+        : map;
+    final base = AppTheme.byId(
+      isDark ? 'graphite' : 'porcelain',
+      fallbackDark: isDark,
+    );
+    final primary = _parseHex(colors['primary'], base.colorScheme.primary);
+    final secondary = _parseHex(
+      colors['secondary'],
+      base.colorScheme.secondary,
+    );
+    final surface = _parseHex(
+      colors['surface'] ?? colors['background'],
+      base.colorScheme.surface,
+    );
+    final onSurface = _parseHex(
+      colors['onSurface'] ?? colors['text'],
+      isDark ? const Color(0xFFF3F4F6) : const Color(0xFF1C1917),
+    );
+    final panel = _parseHex(
+      colors['panel'] ?? colors['editorPanel'],
+      base.tokens.obsidianPanel,
+    );
+    final elevated = _parseHex(
+      colors['elevated'] ?? colors['surfaceContainer'],
+      base.tokens.obsidianElevated,
+    );
+    final codeBg = _parseHex(
+      colors['codeBg'] ?? colors['editorBg'],
+      base.tokens.codeBg,
+    );
+    final codeText = _parseHex(
+      colors['codeText'] ?? colors['editorText'],
+      base.tokens.codeText,
+    );
+    final keyword = _parseHex(
+      colors['syntaxKeyword'],
+      base.tokens.syntaxKeyword,
+    );
+    final strColor = _parseHex(
+      colors['syntaxString'],
+      base.tokens.syntaxString,
+    );
+    final comment = _parseHex(
+      colors['syntaxComment'],
+      base.tokens.syntaxComment,
+    );
+
+    return AppTheme.createCustomPreset(
+      id:
+          (map['id'] as String?) ??
+          'custom_${DateTime.now().millisecondsSinceEpoch}',
+      name: (map['name'] as String?) ?? 'Custom Theme',
+      description:
+          (map['about'] as String?) ??
+          (map['description'] as String?) ??
+          'Imported custom theme',
+      isDark: isDark,
+      primary: primary,
+      secondary: secondary,
+      surface: surface,
+      onSurface: onSurface,
+      panel: panel,
+      elevated: elevated,
+      codeBg: codeBg,
+      codeText: codeText,
+      syntaxKeyword: keyword,
+      syntaxString: strColor,
+      syntaxComment: comment,
+    );
+  }
 }
 
 /// AntiGem-inspired theme presets: Graphite, Discord, Amber Night, Obsidian, Porcelain.
 class AppTheme {
   AppTheme._();
+
+  static const List<Color> accentSwatches = [
+    Color(0xFFF0A04B),
+    Color(0xFF5865F2),
+    Color(0xFF22C55E),
+    Color(0xFF06B6D4),
+    Color(0xFFA855F7),
+    Color(0xFFF43F5E),
+    Color(0xFF3B82F6),
+    Color(0xFFD97706),
+  ];
+
+  static const List<Color> surfaceDarkSwatches = [
+    Color(0xFF141414),
+    Color(0xFF0B0E14),
+    Color(0xFF1E1F22),
+    Color(0xFF0F172A),
+    Color(0xFF1A1612),
+    Color(0xFF000000),
+  ];
+
+  static const List<Color> surfaceLightSwatches = [
+    Color(0xFFF9F9FB),
+    Color(0xFFFFFFFF),
+    Color(0xFFF5F3EE),
+    Color(0xFFF1F5F9),
+  ];
 
   static final List<AntiGemThemePreset> presets = [
     _graphite,
@@ -174,11 +320,147 @@ class AppTheme {
     _porcelain,
   ];
 
-  static AntiGemThemePreset byId(String id, {bool fallbackDark = true}) {
-    for (final p in presets) {
+  static List<AntiGemThemePreset> allThemes([
+    List<AntiGemThemePreset> customPresets = const [],
+  ]) => [...presets, ...customPresets];
+
+  static AntiGemThemePreset byId(
+    String id, {
+    bool fallbackDark = true,
+    List<AntiGemThemePreset> customPresets = const [],
+  }) {
+    for (final p in [...presets, ...customPresets]) {
       if (p.id == id) return p;
     }
     return fallbackDark ? _graphite : _porcelain;
+  }
+
+  /// Port of AntiGem `CodeEditorView.readable()` WCAG luminance contrast adjuster.
+  static double _relativeLuminance(Color c) {
+    double lin(double ch) => ch <= 0.03928
+        ? ch / 12.92
+        : math.pow((ch + 0.055) / 1.055, 2.4).toDouble();
+    return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  }
+
+  static double contrastRatio(Color fg, Color bg) {
+    final l1 = _relativeLuminance(fg);
+    final l2 = _relativeLuminance(bg);
+    final bright = math.max(l1, l2);
+    final dark = math.min(l1, l2);
+    return (bright + 0.05) / (dark + 0.05);
+  }
+
+  static Color readableColor(
+    Color color,
+    Color background, {
+    double minContrast = 3.0,
+  }) {
+    if (contrastRatio(color, background) >= minContrast) return color;
+    final hsl = HSLColor.fromColor(color);
+    final bgDark = _relativeLuminance(background) < 0.5;
+    final step = bgDark ? 0.04 : -0.04;
+    var current = hsl;
+    for (var i = 0; i < 25; i++) {
+      final nextLight = (current.lightness + step).clamp(0.05, 0.96);
+      current = current.withLightness(nextLight);
+      final candidate = current.toColor();
+      if (contrastRatio(candidate, background) >= minContrast) {
+        return candidate;
+      }
+    }
+    return current.toColor();
+  }
+
+  static AntiGemThemePreset createCustomPreset({
+    required String id,
+    required String name,
+    required String description,
+    required bool isDark,
+    required Color primary,
+    required Color secondary,
+    required Color surface,
+    required Color onSurface,
+    required Color panel,
+    required Color elevated,
+    required Color codeBg,
+    required Color codeText,
+    required Color syntaxKeyword,
+    required Color syntaxString,
+    required Color syntaxComment,
+  }) {
+    final base = isDark ? _graphite : _porcelain;
+    final primaryContainer = Color.lerp(surface, primary, 0.24)!;
+    final onPrimary = contrastRatio(Colors.black, primary) >= 4.5
+        ? const Color(0xFF111111)
+        : Colors.white;
+    final onSecondary = contrastRatio(Colors.black, secondary) >= 4.5
+        ? const Color(0xFF111111)
+        : Colors.white;
+    final outlineVariant = onSurface.withValues(alpha: 0.14);
+
+    return AntiGemThemePreset(
+      id: id,
+      name: name,
+      description: description,
+      isDark: isDark,
+      isBuiltIn: false,
+      colorScheme: base.colorScheme.copyWith(
+        brightness: isDark ? Brightness.dark : Brightness.light,
+        primary: primary,
+        onPrimary: onPrimary,
+        primaryContainer: primaryContainer,
+        onPrimaryContainer: readableColor(
+          primary,
+          primaryContainer,
+          minContrast: 4.5,
+        ),
+        secondary: secondary,
+        onSecondary: onSecondary,
+        surface: surface,
+        onSurface: onSurface,
+        surfaceContainerLowest: isDark
+            ? Color.lerp(surface, Colors.black, 0.25)!
+            : Colors.white,
+        surfaceContainerLow: panel,
+        surfaceContainer: elevated,
+        surfaceContainerHigh: Color.lerp(elevated, onSurface, 0.05)!,
+        surfaceContainerHighest: Color.lerp(elevated, onSurface, 0.10)!,
+        onSurfaceVariant: onSurface.withValues(alpha: 0.70),
+        outlineVariant: outlineVariant,
+      ),
+      tokens: base.tokens.copyWith(
+        obsidianCanvas: surface,
+        obsidianPanel: panel,
+        obsidianElevated: elevated,
+        userBubble: Color.lerp(surface, primary, 0.16)!,
+        thinkingBg: panel,
+        codeBg: codeBg,
+        codeText: readableColor(codeText, codeBg, minContrast: 4.5),
+        borderSubtle: outlineVariant,
+        fillSubtle: Color.lerp(panel, onSurface, 0.04)!,
+        syntaxKeyword: readableColor(syntaxKeyword, codeBg, minContrast: 3.0),
+        syntaxString: readableColor(syntaxString, codeBg, minContrast: 3.0),
+        syntaxComment: readableColor(syntaxComment, codeBg, minContrast: 2.6),
+      ),
+    );
+  }
+
+  static List<AntiGemThemePreset> decodeCustomThemesList(String? rawJson) {
+    if (rawJson == null || rawJson.trim().isEmpty) return const [];
+    try {
+      final list = jsonDecode(rawJson) as List<dynamic>;
+      return list
+          .whereType<Map>()
+          .map((m) => AntiGemThemePreset.fromJson(Map<String, Object?>.from(m)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static String encodeCustomThemesList(List<AntiGemThemePreset> list) {
+    return jsonEncode(list.map((t) => t.toJson()).toList());
   }
 
   static ThemeData buildTheme(AntiGemThemePreset preset) {

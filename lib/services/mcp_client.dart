@@ -1,13 +1,19 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/provider_models.dart';
+import 'network_inspector.dart';
 
 /// MCP (Model Context Protocol) client supporting Streamable HTTP SSE
 /// and Legacy HTTP + SSE discovery & tool invocation.
 class McpClient {
-  McpClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
+  McpClient({
+    http.Client? httpClient,
+    NetworkInspectorService? inspector,
+  })  : _http = httpClient ?? http.Client(),
+        _inspector = inspector;
 
   final http.Client _http;
+  final NetworkInspectorService? _inspector;
 
   Future<List<McpToolDef>> discoverTools({
     required McpServerConfig server,
@@ -107,29 +113,55 @@ class McpClient {
       'params': params,
     });
 
-    final response = await _http
-        .post(uri, headers: headers, body: body)
-        .timeout(const Duration(seconds: 20));
+    final sw = Stopwatch()..start();
+    try {
+      final response = await _http
+          .post(uri, headers: headers, body: body)
+          .timeout(const Duration(seconds: 20));
+      sw.stop();
+      _inspector?.record(
+        source: 'MCP',
+        method: 'POST',
+        url: uri.toString(),
+        statusCode: response.statusCode,
+        durationMs: sw.elapsedMilliseconds,
+        headers: headers,
+        requestBody: body,
+        responseBody: response.body,
+      );
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('MCP HTTP ${response.statusCode}: ${response.body}');
-    }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception('MCP HTTP ${response.statusCode}: ${response.body}');
+      }
 
-    final raw = response.body.trim();
-    if (raw.startsWith('{')) {
-      return Map<String, Object?>.from(jsonDecode(raw) as Map);
-    }
+      final raw = response.body.trim();
+      if (raw.startsWith('{')) {
+        return Map<String, Object?>.from(jsonDecode(raw) as Map);
+      }
 
-    // Parse SSE response payload (`data: {...}`)
-    for (final line in raw.split('\n')) {
-      final trimmed = line.trim();
-      if (trimmed.startsWith('data:')) {
-        final jsonPart = trimmed.substring(5).trim();
-        if (jsonPart.startsWith('{')) {
-          return Map<String, Object?>.from(jsonDecode(jsonPart) as Map);
+      // Parse SSE response payload (`data: {...}`)
+      for (final line in raw.split('\n')) {
+        final trimmed = line.trim();
+        if (trimmed.startsWith('data:')) {
+          final jsonPart = trimmed.substring(5).trim();
+          if (jsonPart.startsWith('{')) {
+            return Map<String, Object?>.from(jsonDecode(jsonPart) as Map);
+          }
         }
       }
+      throw Exception('Unparseable MCP response');
+    } catch (e) {
+      sw.stop();
+      _inspector?.record(
+        source: 'MCP',
+        method: 'POST',
+        url: uri.toString(),
+        durationMs: sw.elapsedMilliseconds,
+        headers: headers,
+        requestBody: body,
+        error: e.toString(),
+      );
+      rethrow;
     }
-    throw Exception('Unparseable MCP response');
   }
 }
