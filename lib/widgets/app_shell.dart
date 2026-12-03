@@ -730,6 +730,15 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                   },
                 ),
                 _SidebarNavTile(
+                  icon: Icons.auto_fix_high_outlined,
+                  label: 'Agent Skills (SKILL.md)',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.skills);
+                  },
+                ),
+                _SidebarNavTile(
                   icon: Icons.checklist_rtl_rounded,
                   label: 'Notes & To-Do',
                   selected: false,

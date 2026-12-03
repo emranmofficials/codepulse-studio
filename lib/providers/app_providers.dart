@@ -28,6 +28,7 @@ import '../services/network_inspector.dart';
 import '../services/prompt_expander.dart';
 import '../services/provider_catalog.dart';
 import '../services/shell_executor.dart';
+import '../services/skills_manager.dart';
 import '../services/surgical_edit_engine.dart';
 
 const _uuid = Uuid();
@@ -75,6 +76,9 @@ final localEngineServiceProvider = Provider<LocalEngineService>(
 final miniAppManagerProvider = Provider<MiniAppManager>(
   (ref) => MiniAppManager(),
 );
+final skillsManagerProvider = Provider<SkillsManager>(
+  (ref) => SkillsManager(inspector: ref.watch(networkInspectorProvider)),
+);
 final appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(),
 );
@@ -87,6 +91,7 @@ final agentRuntimeProvider = Provider<AgentRuntime>(
     llm: ref.watch(llmClientProvider),
     mcp: ref.watch(mcpClientProvider),
     memory: ref.watch(memoryServiceProvider),
+    skills: ref.watch(skillsManagerProvider),
   ),
 );
 
@@ -2152,4 +2157,92 @@ class GitHubNotifier extends Notifier<GitHubState> {
 
 final githubProvider = NotifierProvider<GitHubNotifier, GitHubState>(
   GitHubNotifier.new,
+);
+
+// Agent Skills & SKILL.md Workflows State
+class SkillsState {
+  const SkillsState({this.skills = const [], this.loading = false, this.error});
+
+  final List<AgentSkill> skills;
+  final bool loading;
+  final String? error;
+
+  SkillsState copyWith({
+    List<AgentSkill>? skills,
+    bool? loading,
+    String? error,
+    bool clearError = false,
+  }) => SkillsState(
+    skills: skills ?? this.skills,
+    loading: loading ?? this.loading,
+    error: clearError ? null : (error ?? this.error),
+  );
+}
+
+class SkillsNotifier extends Notifier<SkillsState> {
+  @override
+  SkillsState build() {
+    Future.microtask(refresh);
+    return const SkillsState();
+  }
+
+  SkillsManager get _mgr => ref.read(skillsManagerProvider);
+  CredentialVault get _vault => ref.read(credentialVaultProvider);
+
+  Future<void> refresh() async {
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final list = await _mgr.loadAll();
+      state = state.copyWith(loading: false, skills: list);
+    } catch (e) {
+      state = state.copyWith(loading: false, error: e.toString());
+    }
+  }
+
+  Future<void> toggleEnabled(AgentSkill skill, bool enabled) async {
+    await _mgr.setEnabled(skill.id, enabled);
+    await refresh();
+  }
+
+  Future<AgentSkill> saveSkill({
+    String? existingId,
+    required String name,
+    required String description,
+    required String instructions,
+    bool enabled = true,
+  }) async {
+    final saved = await _mgr.saveSkill(
+      existingId: existingId,
+      name: name,
+      description: description,
+      instructions: instructions,
+      enabled: enabled,
+    );
+    await refresh();
+    return saved;
+  }
+
+  Future<void> deleteSkill(String id) async {
+    await _mgr.deleteSkill(id);
+    await refresh();
+  }
+
+  Future<List<RepoDiscoveredSkill>> inspectGithubRepo(String repoInput) async {
+    final token = await _vault.getGithubToken();
+    return _mgr.discoverRepoSkills(repoInput: repoInput, githubToken: token);
+  }
+
+  Future<AgentSkill> installFromGithub(RepoDiscoveredSkill item) async {
+    final token = await _vault.getGithubToken();
+    final installed = await _mgr.installDiscoveredSkill(
+      item,
+      githubToken: token,
+    );
+    await refresh();
+    return installed;
+  }
+}
+
+final skillsProvider = NotifierProvider<SkillsNotifier, SkillsState>(
+  SkillsNotifier.new,
 );

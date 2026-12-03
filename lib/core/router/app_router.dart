@@ -16,6 +16,7 @@ import '../../screens/notes_screen.dart';
 import '../../screens/preview_screen.dart';
 import '../../screens/providers_screen.dart';
 import '../../screens/settings_screen.dart';
+import '../../screens/skills_screen.dart';
 import '../../screens/terminal_screen.dart';
 import '../../screens/theme_studio_screen.dart';
 import '../../widgets/app_shell.dart';
@@ -40,6 +41,7 @@ class AppRoutes {
   static const miniApps = '/mini-apps';
   static const browser = '/browser';
   static const github = '/github';
+  static const skills = '/skills';
 }
 
 class DiffViewerArgs {
@@ -176,6 +178,11 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.github,
       builder: (context, state) => const GitHubScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.skills,
+      builder: (context, state) => const SkillsScreen(),
     ),
   ],
 );

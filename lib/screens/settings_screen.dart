@@ -504,6 +504,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
+                    leading: const Icon(Icons.auto_fix_high_outlined),
+                    title: const Text('Agent Skills & SKILL.md Manager'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.skills),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
                     leading: const Icon(Icons.network_check_rounded),
                     title: const Text('Open Network Inspector'),
                     trailing: const Icon(Icons.chevron_right_rounded),

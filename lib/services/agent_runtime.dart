@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:uuid/uuid.dart';
+
 import '../core/storage/database_service.dart';
 import '../core/storage/sandboxed_fs.dart';
 import '../models/agent_models.dart';
@@ -10,6 +12,7 @@ import 'llm_client.dart';
 import 'mcp_client.dart';
 import 'memory_service.dart';
 import 'shell_executor.dart';
+import 'skills_manager.dart';
 import 'surgical_edit_engine.dart';
 import 'tool_json_repairer.dart';
 
@@ -21,8 +24,14 @@ class IntentClassifier {
   IntentClassifier._();
 
   static final _casualPatterns = [
-    RegExp(r'^(hi|hello|hey|yo|sup|hola|salam|assalamu)\b[!.\s?]*$', caseSensitive: false),
-    RegExp(r'^(thanks|thank you|ok|okay|cool|nice|great)\b[!.\s?]*$', caseSensitive: false),
+    RegExp(
+      r'^(hi|hello|hey|yo|sup|hola|salam|assalamu)\b[!.\s?]*$',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'^(thanks|thank you|ok|okay|cool|nice|great)\b[!.\s?]*$',
+      caseSensitive: false,
+    ),
     RegExp(r'^(who are you|what can you do|help)\??$', caseSensitive: false),
   ];
 
@@ -93,13 +102,15 @@ class AgentRuntime {
     required LlmClient llm,
     required McpClient mcp,
     MemoryService? memory,
-  })  : _fs = fs,
-        _db = db,
-        _shell = shell,
-        _contextBuilder = contextBuilder,
-        _llm = llm,
-        _mcp = mcp,
-        _memory = memory;
+    SkillsManager? skills,
+  }) : _fs = fs,
+       _db = db,
+       _shell = shell,
+       _contextBuilder = contextBuilder,
+       _llm = llm,
+       _mcp = mcp,
+       _memory = memory,
+       _skills = skills;
 
   final SandboxedFileSystem _fs;
   final DatabaseService _db;
@@ -108,6 +119,7 @@ class AgentRuntime {
   final LlmClient _llm;
   final McpClient _mcp;
   final MemoryService? _memory;
+  final SkillsManager? _skills;
 
   static const _uuid = Uuid();
 
@@ -133,7 +145,10 @@ class AgentRuntime {
           'type': 'object',
           'properties': {
             'pattern': {'type': 'string'},
-            'path': {'type': 'string', 'description': 'Optional single file path'},
+            'path': {
+              'type': 'string',
+              'description': 'Optional single file path',
+            },
           },
           'required': ['pattern'],
         },
@@ -248,10 +263,7 @@ class AgentRuntime {
       _fnSchema(
         'preview_check',
         'Run static HTML, CSS, JS, JSON, and link integrity checks across the project.',
-        {
-          'type': 'object',
-          'properties': {},
-        },
+        {'type': 'object', 'properties': {}},
       ),
     ];
   }
@@ -260,15 +272,14 @@ class AgentRuntime {
     String name,
     String description,
     Map<String, Object?> parameters,
-  ) =>
-      {
-        'type': 'function',
-        'function': {
-          'name': name,
-          'description': description,
-          'parameters': parameters,
-        },
-      };
+  ) => {
+    'type': 'function',
+    'function': {
+      'name': name,
+      'description': description,
+      'parameters': parameters,
+    },
+  };
 
   Future<AgentRunResult> run({
     required String projectId,
@@ -311,7 +322,10 @@ class AgentRuntime {
     for (final m in history) {
       if (m.role == MessageRole.user) {
         turns.add(
-          LlmClient.buildUserTurn(prompt: m.content, attachments: m.attachments),
+          LlmClient.buildUserTurn(
+            prompt: m.content,
+            attachments: m.attachments,
+          ),
         );
       } else if (m.role == MessageRole.assistant && m.content.isNotEmpty) {
         turns.add({'role': 'assistant', 'content': m.content});
@@ -329,7 +343,11 @@ class AgentRuntime {
         final fullName = 'mcp_${server.id}_${tool.name}';
         mcpRouteMap[fullName] = (server: server, tool: tool);
         mcpSchemas.add(
-          _fnSchema(fullName, '[MCP:${server.name}] ${tool.description}', tool.inputSchema),
+          _fnSchema(
+            fullName,
+            '[MCP:${server.name}] ${tool.description}',
+            tool.inputSchema,
+          ),
         );
       }
     }
@@ -356,6 +374,11 @@ class AgentRuntime {
 
         final memoryBlock =
             await _memory?.formatPromptMemoryBlock(projectId: projectId) ?? '';
+        final loadedSkills = await _skills?.loadAll() ?? const <AgentSkill>[];
+        final skillsBlock = SkillsManager.formatPromptSkillsBlock(
+          skills: loadedSkills,
+          userPrompt: userPrompt,
+        );
         final ctx = await _contextBuilder.build(
           projectName: projectName,
           projectRoot: projectRoot,
@@ -367,6 +390,7 @@ class AgentRuntime {
           customInstructions: customInstructions,
           sessionCustomPrompt: sessionCustomPrompt,
           memoryBlock: memoryBlock,
+          skillsBlock: skillsBlock,
         );
 
         if (ctx.wasCompacted) {
@@ -476,8 +500,7 @@ class AgentRuntime {
             turns.add({'role': 'assistant', 'content': llmRes.content});
             turns.add({
               'role': 'user',
-              'content':
-                  'Your previous output hit the token limit. Continue cleanly from where you left off using tool calls.',
+              'content': 'Your previous output hit the token limit. Continue cleanly from where you left off using tool calls.',
             });
             continue;
           }
@@ -526,10 +549,7 @@ class AgentRuntime {
                 (tc) => {
                   'id': tc.id,
                   'type': 'function',
-                  'function': {
-                    'name': tc.name,
-                    'arguments': tc.rawArguments,
-                  },
+                  'function': {'name': tc.name, 'arguments': tc.rawArguments},
                 },
               )
               .toList(),
@@ -678,7 +698,8 @@ class AgentRuntime {
     required String projectId,
     required String projectRoot,
     required ExecutionMode mode,
-    required Map<String, ({McpServerConfig server, McpToolDef tool})> mcpRouteMap,
+    required Map<String, ({McpServerConfig server, McpToolDef tool})>
+    mcpRouteMap,
     required Map<String, String> mcpTokens,
     required void Function(List<PlanTodo>) onTodos,
     required void Function(FileCardAction) onCard,
@@ -801,7 +822,10 @@ class AgentRuntime {
           final cmd = path != null && path.isNotEmpty
               ? 'grep "$pattern" "$path"'
               : 'grep "$pattern"';
-          final res = await _shell.execute(projectRoot: projectRoot, rawCommand: cmd);
+          final res = await _shell.execute(
+            projectRoot: projectRoot,
+            rawCommand: cmd,
+          );
           return (
             output: res.output,
             shortNote: 'grep "$pattern"',
@@ -814,11 +838,18 @@ class AgentRuntime {
             projectRoot: projectRoot,
             rawCommand: 'find -name "$pattern"',
           );
-          return (output: res.output, shortNote: 'glob $pattern', isError: false);
+          return (
+            output: res.output,
+            shortNote: 'glob $pattern',
+            isError: false,
+          );
 
         case 'run_command':
           final cmd = (args['command'] as String?) ?? '';
-          final res = await _shell.execute(projectRoot: projectRoot, rawCommand: cmd);
+          final res = await _shell.execute(
+            projectRoot: projectRoot,
+            rawCommand: cmd,
+          );
           return (
             output: res.output,
             shortNote: '$cmd (exit ${res.exitCode})',
@@ -832,7 +863,9 @@ class AgentRuntime {
           );
           return (
             output: res.output,
-            shortNote: res.exitCode == 0 ? 'checks passed' : 'checks found issues',
+            shortNote: res.exitCode == 0
+                ? 'checks passed'
+                : 'checks found issues',
             isError: res.exitCode != 0,
           );
 

@@ -13,6 +13,7 @@ import 'package:codepulse_studio/services/mini_app_manager.dart';
 import 'package:codepulse_studio/services/network_inspector.dart';
 import 'package:codepulse_studio/services/prompt_expander.dart';
 import 'package:codepulse_studio/services/provider_catalog.dart';
+import 'package:codepulse_studio/services/skills_manager.dart';
 import 'package:codepulse_studio/services/surgical_edit_engine.dart';
 import 'package:codepulse_studio/services/tool_json_repairer.dart';
 
@@ -438,5 +439,33 @@ void main() {
         expect(changes[2].kind, FileChangeKind.deleted);
       },
     );
+  });
+
+  group('SkillsManager & SKILL.md Parser', () {
+    test('parses YAML frontmatter SKILL.md and activates matching skills in prompt block', () {
+      const raw = '''---
+name: api-hardening
+description: Validate HTTP inputs and enforce rate limits
+---
+
+1. Validate payloads with schemas.
+2. Add exponential backoff.
+''';
+      final parsed = AgentSkill.parseSkillMarkdown(
+        id: 'api-hardening',
+        rawMarkdown: raw,
+      );
+      expect(parsed.name, 'api-hardening');
+      expect(parsed.description, contains('rate limits'));
+      expect(parsed.instructions, contains('Validate payloads'));
+
+      final block = SkillsManager.formatPromptSkillsBlock(
+        skills: [parsed],
+        userPrompt: 'Check /api-hardening on this endpoint',
+      );
+      expect(block, contains('Available Active Skills:'));
+      expect(block, contains('Activated Skill Instructions:'));
+      expect(block, contains('Validate payloads with schemas.'));
+    });
   });
 }
