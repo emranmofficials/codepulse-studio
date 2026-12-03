@@ -537,32 +537,30 @@ description: Validate HTTP inputs and enforce rate limits
     });
   });
 
-  group('AntiGem Theme Presets & Default Graphite Retention', () {
-    test(
-      'retains Graphite as default while exposing AntiGem Terracotta & Cream',
-      () {
-        expect(AppTheme.presets.first.id, 'graphite');
-        final terracotta = AppTheme.byId('antigem_terracotta');
-        final cream = AppTheme.byId('antigem_cream', fallbackDark: false);
-        expect(terracotta.id, 'antigem_terracotta');
-        expect(terracotta.isDark, isTrue);
-        expect(cream.id, 'antigem_cream');
-        expect(cream.isDark, isFalse);
-        expect(
-          AppTheme.contrastRatio(
-            terracotta.colorScheme.onSurface,
-            terracotta.colorScheme.surface,
-          ),
-          greaterThanOrEqualTo(7.0),
-        );
-        expect(
-          AppTheme.contrastRatio(
-            cream.colorScheme.onSurface,
-            cream.colorScheme.surface,
-          ),
-          greaterThanOrEqualTo(7.0),
-        );
-      },
-    );
+  group('Theme Presets & Default Graphite Retention', () {
+    test('retains Graphite as default while exposing Terracotta Night & Warm Cream', () {
+      expect(AppTheme.presets.first.id, 'graphite');
+      final terracotta = AppTheme.byId('terracotta_night');
+      final cream = AppTheme.byId('warm_cream', fallbackDark: false);
+      expect(terracotta.id, 'terracotta_night');
+      expect(AppTheme.byId('antigem_terracotta').id, 'terracotta_night');
+      expect(terracotta.isDark, isTrue);
+      expect(cream.id, 'warm_cream');
+      expect(cream.isDark, isFalse);
+      expect(
+        AppTheme.contrastRatio(
+          terracotta.colorScheme.onSurface,
+          terracotta.colorScheme.surface,
+        ),
+        greaterThanOrEqualTo(7.0),
+      );
+      expect(
+        AppTheme.contrastRatio(
+          cream.colorScheme.onSurface,
+          cream.colorScheme.surface,
+        ),
+        greaterThanOrEqualTo(7.0),
+      );
+    });
   });
 }

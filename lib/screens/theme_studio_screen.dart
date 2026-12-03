@@ -326,7 +326,7 @@ class _ThemeStudioScreenState extends ConsumerState<ThemeStudioScreen> {
           minLines: 5,
           maxLines: 10,
           decoration: const InputDecoration(
-            hintText: 'Paste exported CodePulse or AntiGem theme JSON…',
+            hintText: 'Paste exported CodePulse theme JSON…',
           ),
         ),
         actions: [

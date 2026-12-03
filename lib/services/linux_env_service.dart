@@ -7,7 +7,7 @@ enum BootstrapSourceType {
     wireValue: 'full_github',
     title: 'Full Environment (GitHub)',
     subtitle:
-        'Verified AntiGem rootfs-v2 (~350–400 MB) with SHA-256 verification',
+        'Verified Full Linux rootfs-v2 (~350–400 MB) with SHA-256 verification',
     badge: 'Recommended',
     estimatedDownloadBytes: 400054861,
   ),

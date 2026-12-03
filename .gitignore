@@ -8,6 +8,9 @@ build/
 android/.gradle/
 android/local.properties
 android/key.properties
+*.p12
+*.jks
+*.keystore
 *.apk
 *.aab
 release-apk/

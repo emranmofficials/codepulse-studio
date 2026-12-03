@@ -149,7 +149,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       0 => (
         Icons.auto_awesome_rounded,
         'Welcome to CodePulse',
-        'AntiGem-inspired mobile IDE workflow with 108+ AI providers, local Go engine, Browser DevTools & Termux support.',
+        'Mobile-first AI coding IDE with 108+ AI providers, local Go engine, Browser DevTools & Termux support.',
         'Continue',
         'You can change themes, providers & environment anytime in Settings.',
       ),
@@ -163,11 +163,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _ => (
         Icons.layers_outlined,
         'Termux / Linux Bootstrap',
-        'AntiGem-style optional rootfs setup inside app storage for native bash, git, apt & CLI agents.',
+        'Optional Linux rootfs setup inside app storage for native bash, git, apt & CLI agents.',
         envStatus.phase.isActive
-            ? 'Enter Studio While Installing'
+            ? 'Enter CodePulse While Installing'
             : (envStatus.installed || _selectedBootstrap == null
-                  ? 'Finish & Open Studio'
+                  ? 'Finish & Open CodePulse'
                   : 'Download & Install'),
         envStatus.installed
             ? 'Bootstrap verified & ready (${envStatus.diskUsageFormatted}).'
@@ -432,7 +432,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 Text('Choose Theme Style', style: textTheme.titleSmall),
                 const SizedBox(height: 4),
                 Text(
-                  'Graphite stays default — or try the signature AntiGem Terracotta preset.',
+                  'Graphite stays default — or try Terracotta Night / Warm Cream.',
                   style: textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -454,25 +454,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       },
                     ),
                     ChoiceChip(
-                      label: const Text('AntiGem Terracotta'),
+                      label: const Text('Terracotta Night'),
                       selected:
                           themeMode != ThemeMode.light &&
-                          darkThemeId == 'antigem_terracotta',
+                          (darkThemeId == 'terracotta_night' ||
+                              darkThemeId == 'antigem_terracotta'),
                       onSelected: (_) async {
                         final n = ref.read(appSettingsProvider.notifier);
                         await n.setThemeMode(ThemeMode.dark);
                         await n.setThemePreset(
-                          'antigem_terracotta',
+                          'terracotta_night',
                           isDark: true,
                         );
                       },
                     ),
                     ChoiceChip(
-                      label: const Text('AntiGem Cream (Light)'),
+                      label: const Text('Warm Cream (Light)'),
                       selected: themeMode == ThemeMode.light,
                       onSelected: (_) async {
                         final n = ref.read(appSettingsProvider.notifier);
-                        await n.setThemePreset('antigem_cream', isDark: false);
+                        await n.setThemePreset('warm_cream', isDark: false);
                         await n.setThemeMode(ThemeMode.light);
                       },
                     ),
@@ -606,7 +607,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           (
             type: BootstrapSourceType.fullGithub,
             title: 'Full Linux / Termux Rootfs (GitHub)',
-            desc: 'Verified AntiGem rootfs-v2 (~350–400 MB) · SHA-256 pinned.',
+            desc:
+                'Verified Full Linux rootfs-v2 (~350–400 MB) · SHA-256 pinned.',
             tag: 'Recommended',
           ),
           if (hw.huggingFaceAvailable)

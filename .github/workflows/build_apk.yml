@@ -39,7 +39,26 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Configure permanent release signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.CODEPULSE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.CODEPULSE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CODEPULSE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.CODEPULSE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/codepulse-release.p12
+            printf 'storeFile=codepulse-release.p12\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\nstoreType=PKCS12\n' \
+              "$KEYSTORE_PASS" "$KEY_ALIAS" "$KEY_PASS" > android/key.properties
+            echo "Release signing configured for alias: $KEY_ALIAS"
+          else
+            echo "Warning: release keystore secrets missing"
+            exit 1
+          fi
       - run: flutter build apk --release
+      - name: Verify APK signing certificate
+        run: |
+          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | head -n 12
       - name: Prepare versioned APK
         run: |
           VERSION_NAME=$(python3 -c "import json; print(json.load(open('version.json'))['version_name'])")

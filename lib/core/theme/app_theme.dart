@@ -334,8 +334,14 @@ class AppTheme {
     bool fallbackDark = true,
     List<AntiGemThemePreset> customPresets = const [],
   }) {
+    final normalized = switch (id) {
+      'antigem_terracotta' => 'terracotta_night',
+      'antigem_cream' => 'warm_cream',
+      'antigem_dark' => 'amber_night',
+      _ => id,
+    };
     for (final p in [...presets, ...customPresets]) {
-      if (p.id == id) return p;
+      if (p.id == normalized || p.id == id) return p;
     }
     return fallbackDark ? _graphite : _porcelain;
   }
@@ -587,9 +593,9 @@ class AppTheme {
   );
 
   static final _antigemTerracotta = AntiGemThemePreset(
-    id: 'antigem_terracotta',
-    name: 'AntiGem Terracotta',
-    description: 'Signature AntiGem Warm Obsidian (#141413) with Claude Terracotta (#D97757)',
+    id: 'terracotta_night',
+    name: 'Terracotta Night',
+    description: 'Warm Obsidian (#141413) with Terracotta (#D97757)',
     isDark: true,
     colorScheme: const ColorScheme(
       brightness: Brightness.dark,
@@ -646,10 +652,9 @@ class AppTheme {
   );
 
   static final _antigemWarmCream = AntiGemThemePreset(
-    id: 'antigem_cream',
-    name: 'AntiGem Warm Cream',
-    description:
-        'Signature AntiGem warm parchment (#FAF9F5) with Terracotta accent',
+    id: 'warm_cream',
+    name: 'Warm Cream',
+    description: 'Warm parchment (#FAF9F5) with Terracotta accent',
     isDark: false,
     colorScheme: const ColorScheme(
       brightness: Brightness.light,
@@ -765,9 +770,9 @@ class AppTheme {
   );
 
   static final _amberNight = AntiGemThemePreset(
-    id: 'antigem_dark',
+    id: 'amber_night',
     name: 'Amber Night',
-    description: 'AntiGem original warm dark look with amber accent',
+    description: 'Warm dark charcoal palette with glowing amber accent',
     isDark: true,
     colorScheme: const ColorScheme(
       brightness: Brightness.dark,
@@ -885,7 +890,7 @@ class AppTheme {
   static final _porcelain = AntiGemThemePreset(
     id: 'porcelain',
     name: 'Porcelain',
-    description: 'AntiGem clean light theme with amber accent',
+    description: 'Clean porcelain light theme with amber accent',
     isDark: false,
     colorScheme: const ColorScheme(
       brightness: Brightness.light,
