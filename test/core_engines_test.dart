@@ -5,6 +5,7 @@ import 'package:codepulse_studio/models/agent_models.dart';
 import 'package:codepulse_studio/services/agent_runtime.dart';
 import 'package:codepulse_studio/services/app_update_service.dart';
 import 'package:codepulse_studio/services/bridge_client.dart';
+import 'package:codepulse_studio/services/browser_helper.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
 import 'package:codepulse_studio/services/local_engine_service.dart';
 import 'package:codepulse_studio/services/mini_app_manager.dart';
@@ -369,6 +370,36 @@ void main() {
 
         final redacted = NetworkInspectorService.redactHeaders(headers);
         expect(redacted['x-agabc123def456_9qx'], '***');
+      },
+    );
+  });
+
+  group('BrowserHelper', () {
+    test(
+      'normalizes URLs vs DuckDuckGo search queries and guards sign-in hosts',
+      () {
+        expect(
+          BrowserHelper.normalizeUrlOrSearch('localhost:41925/api/health'),
+          'http://localhost:41925/api/health',
+        );
+        expect(
+          BrowserHelper.normalizeUrlOrSearch('pub.dev'),
+          'https://pub.dev',
+        );
+        expect(
+          BrowserHelper.normalizeUrlOrSearch('flutter riverpod docs'),
+          startsWith('https://duckduckgo.com/?q='),
+        );
+        expect(
+          BrowserHelper.isGoogleSignInUrl(
+            'https://accounts.google.com/v3/signin',
+          ),
+          isTrue,
+        );
+        expect(
+          BrowserHelper.isGoogleSignInUrl('https://github.com/emranmofficials'),
+          isFalse,
+        );
       },
     );
   });

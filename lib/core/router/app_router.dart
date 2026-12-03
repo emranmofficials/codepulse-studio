@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../screens/agent_screen.dart';
 import '../../screens/bridge_screen.dart';
+import '../../screens/browser_screen.dart';
 import '../../screens/code_editor_screen.dart';
 import '../../screens/diff_viewer_screen.dart';
 import '../../screens/files_screen.dart';
@@ -36,6 +37,7 @@ class AppRoutes {
   static const bridge = '/bridge';
   static const networkInspector = '/network-inspector';
   static const miniApps = '/mini-apps';
+  static const browser = '/browser';
 }
 
 class DiffViewerArgs {
@@ -161,6 +163,12 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.miniApps,
       builder: (context, state) => const MiniAppsScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.browser,
+      builder: (context, state) =>
+          BrowserScreen(initialUrl: state.extra as String?),
     ),
   ],
 );

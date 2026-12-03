@@ -1,7 +1,7 @@
 name: codepulse_studio
 description: CodePulse Studio - Autonomous Multi-Provider AI Coding IDE & Agent Runtime.
 publish_to: "none"
-version: 1.3.0+4
+version: 1.4.0+5
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -33,3 +33,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/eruda/eruda.js

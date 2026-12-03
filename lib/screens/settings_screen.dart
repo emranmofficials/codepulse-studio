@@ -490,6 +490,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
+                    leading: const Icon(Icons.public_rounded),
+                    title: const Text('Developer Browser & DevTools'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.browser),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
                     leading: const Icon(Icons.network_check_rounded),
                     title: const Text('Open Network Inspector'),
                     trailing: const Icon(Icons.chevron_right_rounded),

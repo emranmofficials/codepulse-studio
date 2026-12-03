@@ -712,6 +712,15 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                   },
                 ),
                 _SidebarNavTile(
+                  icon: Icons.public_rounded,
+                  label: 'Developer Browser',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.browser);
+                  },
+                ),
+                _SidebarNavTile(
                   icon: Icons.checklist_rtl_rounded,
                   label: 'Notes & To-Do',
                   selected: false,
