@@ -19,6 +19,7 @@ import '../services/app_update_service.dart';
 import '../services/bridge_client.dart';
 import '../services/context_builder.dart';
 import '../services/github_service.dart';
+import '../services/linux_env_service.dart';
 import '../services/llm_client.dart';
 import '../services/local_engine_service.dart';
 import '../services/mcp_client.dart';
@@ -72,6 +73,9 @@ final githubServiceProvider = Provider<GitHubService>(
 );
 final localEngineServiceProvider = Provider<LocalEngineService>(
   (ref) => LocalEngineService(),
+);
+final linuxEnvServiceProvider = Provider<LinuxEnvService>(
+  (ref) => LinuxEnvService(),
 );
 final miniAppManagerProvider = Provider<MiniAppManager>(
   (ref) => MiniAppManager(),
@@ -2246,3 +2250,153 @@ class SkillsNotifier extends Notifier<SkillsState> {
 final skillsProvider = NotifierProvider<SkillsNotifier, SkillsState>(
   SkillsNotifier.new,
 );
+
+// Termux / Linux Bootstrap Environment Manager State
+class LinuxEnvState {
+  const LinuxEnvState({
+    this.status = const LinuxEnvStatus(),
+    this.selectedSource = BootstrapSourceType.fullGithub,
+    this.loading = false,
+  });
+
+  final LinuxEnvStatus status;
+  final BootstrapSourceType selectedSource;
+  final bool loading;
+
+  LinuxEnvState copyWith({
+    LinuxEnvStatus? status,
+    BootstrapSourceType? selectedSource,
+    bool? loading,
+  }) => LinuxEnvState(
+    status: status ?? this.status,
+    selectedSource: selectedSource ?? this.selectedSource,
+    loading: loading ?? this.loading,
+  );
+}
+
+class LinuxEnvNotifier extends Notifier<LinuxEnvState> {
+  StreamSubscription<LinuxEnvStatus>? _sub;
+
+  @override
+  LinuxEnvState build() {
+    _sub?.cancel();
+    _sub = _service.watchEvents().listen((snapshot) {
+      state = state.copyWith(status: snapshot, loading: false);
+    });
+    ref.onDispose(() {
+      _sub?.cancel();
+      _sub = null;
+    });
+    Future.microtask(refresh);
+    return const LinuxEnvState();
+  }
+
+  LinuxEnvService get _service => ref.read(linuxEnvServiceProvider);
+
+  void selectSource(BootstrapSourceType source) {
+    state = state.copyWith(selectedSource: source);
+  }
+
+  Future<void> refresh() async {
+    state = state.copyWith(loading: true);
+    final status = await _service.getStatus();
+    state = state.copyWith(status: status, loading: false);
+  }
+
+  Future<bool> startInstall({
+    BootstrapSourceType? sourceType,
+    String? customUrl,
+    String? localPath,
+  }) async {
+    final targetSource = sourceType ?? state.selectedSource;
+    final ok = await _service.startInstall(
+      sourceType: targetSource,
+      customUrl: customUrl,
+      localPath: localPath,
+    );
+    await refresh();
+    return ok;
+  }
+
+  Future<void> cancelInstall() async {
+    await _service.cancelInstall();
+    await refresh();
+  }
+
+  Future<void> resetEnvironment({required bool wipeHome}) async {
+    state = state.copyWith(loading: true);
+    final updated = await _service.resetEnvironment(wipeHome: wipeHome);
+    state = state.copyWith(status: updated ?? state.status, loading: false);
+  }
+
+  Future<void> clearLogs() async {
+    await _service.clearLogs();
+    await refresh();
+  }
+}
+
+final linuxEnvProvider = NotifierProvider<LinuxEnvNotifier, LinuxEnvState>(
+  LinuxEnvNotifier.new,
+);
+
+class NativeShellLine {
+  const NativeShellLine({
+    required this.text,
+    this.isCommand = false,
+    this.isError = false,
+  });
+
+  final String text;
+  final bool isCommand;
+  final bool isError;
+}
+
+class NativeShellNotifier extends Notifier<List<NativeShellLine>> {
+  @override
+  List<NativeShellLine> build() => const [
+    NativeShellLine(
+      text: 'Native Termux/Linux Shell ready. Run commands inside \$PREFIX/bin/bash or sh.',
+    ),
+  ];
+
+  bool _running = false;
+  bool get isRunning => _running;
+
+  Future<void> run(String rawCommand) async {
+    final trimmed = rawCommand.trim();
+    if (trimmed.isEmpty) return;
+    if (trimmed == 'clear') {
+      state = const [];
+      return;
+    }
+
+    final activeProj = ref.read(workspaceProvider).activeProject;
+    state = [...state, NativeShellLine(text: '\$ $trimmed', isCommand: true)];
+    _running = true;
+    try {
+      final res = await ref
+          .read(linuxEnvServiceProvider)
+          .executeCommand(
+            command: trimmed,
+            workingDir: activeProj?.rootPath,
+            timeoutSeconds: 45,
+          );
+      final outText = res.output.isEmpty ? '(no output)' : res.output;
+      state = [
+        ...state,
+        NativeShellLine(
+          text:
+              '$outText\n[${res.shellUsed} · exit ${res.exitCode} · ${res.durationMs}ms]',
+          isError: res.exitCode != 0,
+        ),
+      ];
+    } finally {
+      _running = false;
+    }
+  }
+}
+
+final nativeShellProvider =
+    NotifierProvider<NativeShellNotifier, List<NativeShellLine>>(
+      NativeShellNotifier.new,
+    );

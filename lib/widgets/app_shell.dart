@@ -703,6 +703,15 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                   },
                 ),
                 _SidebarNavTile(
+                  icon: Icons.layers_outlined,
+                  label: 'Linux / Termux Env',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.linuxEnv);
+                  },
+                ),
+                _SidebarNavTile(
                   icon: Icons.apps_rounded,
                   label: 'Mini-Apps Studio',
                   selected: false,

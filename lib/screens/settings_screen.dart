@@ -525,6 +525,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
+                    leading: const Icon(Icons.layers_outlined),
+                    title: const Text('Linux / Termux Bootstrap Env'),
+                    subtitle: Text(
+                      ref.watch(
+                        linuxEnvProvider.select(
+                          (e) => e.status.installed
+                              ? '${e.status.installedShell ?? "sh"} · ${e.status.diskUsageFormatted}'
+                              : 'Not installed (GitHub rootfs / Termux base)',
+                        ),
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.linuxEnv),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
                     leading: const Icon(Icons.psychology_outlined),
                     title: const Text('Agent Memory & Checkpoints'),
                     trailing: const Icon(Icons.chevron_right_rounded),

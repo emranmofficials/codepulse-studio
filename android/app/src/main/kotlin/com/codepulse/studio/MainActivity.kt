@@ -8,6 +8,7 @@ import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.BufferedReader
 import java.io.File
@@ -19,6 +20,10 @@ class MainActivity : FlutterFragmentActivity() {
 
     private val updaterChannel = "com.codepulse.studio/updater"
     private val engineChannel = "com.codepulse.studio/engine"
+    private val envChannel = "com.codepulse.studio/env"
+    private val envEventsChannel = "com.codepulse.studio/env_events"
+
+    private var envEngine: LocalEnvironmentEngine? = null
 
     private var bridgeProcess: Process? = null
     private var bridgePort: Int = 41925
@@ -107,6 +112,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        envEngine?.destroy()
         stopBridgeProcess()
         super.onDestroy()
     }
@@ -249,9 +255,17 @@ class MainActivity : FlutterFragmentActivity() {
                             val pb = ProcessBuilder(cmd).apply {
                                 directory(wsDir)
                                 redirectErrorStream(true)
-                                environment()["HOME"] = bridgeHome.absolutePath
-                                environment()["TMPDIR"] = cacheDir.absolutePath
+                                val homeTarget = envEngine?.takeIf { it.isInstalled() }?.getHomeDir() ?: bridgeHome
+                                val tmpTarget = envEngine?.takeIf { it.isInstalled() }?.getTmpDir() ?: cacheDir
+                                environment()["HOME"] = homeTarget.absolutePath
+                                environment()["TMPDIR"] = tmpTarget.absolutePath
                                 environment()["WORKSPACE_DIR"] = wsDir.absolutePath
+                                envEngine?.takeIf { it.isInstalled() }?.let { env ->
+                                    environment()["PREFIX"] = env.getPrefixDir().absolutePath
+                                    environment()["LD_LIBRARY_PATH"] = env.getLibDir().absolutePath
+                                    environment()["PATH"] =
+                                        "${env.getHomeDir().absolutePath}/.local/bin:${env.getBinDir().absolutePath}:${env.getBinDir().absolutePath}/applets:/system/bin:/system/xbin"
+                                }
                             }
 
                             appendEngineLog("[supervisor] Launching ${bin.name} on 127.0.0.1:$port")
@@ -290,6 +304,78 @@ class MainActivity : FlutterFragmentActivity() {
                     "stopEngine" -> {
                         stopBridgeProcess()
                         result.success(currentEngineStatus())
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+
+        val environmentEngine = envEngine ?: LocalEnvironmentEngine(applicationContext).also {
+            envEngine = it
+        }
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, envEventsChannel)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    environmentEngine.setEventSink(events)
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    environmentEngine.setEventSink(null)
+                }
+            })
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, envChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getEnvStatus" -> {
+                        Thread {
+                            val snapshot = environmentEngine.getStatusMap()
+                            runOnUiThread { result.success(snapshot) }
+                        }.start()
+                    }
+
+                    "startBootstrapInstall" -> {
+                        val sourceType = call.argument<String>("sourceType") ?: "full_github"
+                        val url = call.argument<String>("url")
+                        val localPath = call.argument<String>("localPath")
+                        val started = environmentEngine.startInstall(sourceType, url, localPath)
+                        result.success(started)
+                    }
+
+                    "cancelBootstrapInstall" -> {
+                        environmentEngine.cancelInstall()
+                        result.success(true)
+                    }
+
+                    "resetEnvironment" -> {
+                        val wipeHome = call.argument<Boolean>("wipeHome") ?: false
+                        Thread {
+                            val ok = environmentEngine.resetEnvironment(wipeHome)
+                            val snapshot = environmentEngine.getStatusMap()
+                            runOnUiThread {
+                                result.success(mapOf("ok" to ok, "status" to snapshot))
+                            }
+                        }.start()
+                    }
+
+                    "executeNativeCommand" -> {
+                        val command = call.argument<String>("command") ?: ""
+                        val workingDir = call.argument<String>("workingDir")
+                        val timeoutSeconds = (call.argument<Int>("timeoutSeconds") ?: 30).toLong()
+                        Thread {
+                            val execResult = environmentEngine.executeCommand(
+                                command = command,
+                                workingDir = workingDir,
+                                timeoutSeconds = timeoutSeconds,
+                            )
+                            runOnUiThread { result.success(execResult) }
+                        }.start()
+                    }
+
+                    "clearLogs" -> {
+                        environmentEngine.clearLogs()
+                        result.success(true)
                     }
 
                     else -> result.notImplemented()

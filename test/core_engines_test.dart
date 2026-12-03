@@ -7,6 +7,7 @@ import 'package:codepulse_studio/services/app_update_service.dart';
 import 'package:codepulse_studio/services/bridge_client.dart';
 import 'package:codepulse_studio/services/browser_helper.dart';
 import 'package:codepulse_studio/services/github_service.dart';
+import 'package:codepulse_studio/services/linux_env_service.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
 import 'package:codepulse_studio/services/local_engine_service.dart';
 import 'package:codepulse_studio/services/mini_app_manager.dart';
@@ -466,6 +467,73 @@ description: Validate HTTP inputs and enforce rate limits
       expect(block, contains('Available Active Skills:'));
       expect(block, contains('Activated Skill Instructions:'));
       expect(block, contains('Validate payloads with schemas.'));
+    });
+  });
+
+  group('LinuxEnvService & Bootstrap Environment Models', () {
+    test(
+      'formats byte sizes, validates HTTPS URLs, and estimates unpack storage',
+      () {
+        expect(LinuxEnvService.formatBytes(0), '0 B');
+        expect(LinuxEnvService.formatBytes(1536), '1.5 KB');
+        expect(LinuxEnvService.formatBytes(400054861), '381.5 MB');
+
+        expect(LinuxEnvService.validateDirectUrl(''), isNotNull);
+        expect(
+          LinuxEnvService.validateDirectUrl('http://example.com/root.zip'),
+          isNotNull,
+        );
+        expect(
+          LinuxEnvService.validateDirectUrl(
+            'https://github.com/org/repo/root.zip',
+          ),
+          isNull,
+        );
+
+        final est = LinuxEnvService.estimateRequiredBytes(400000000);
+        expect(est, greaterThan(1600000000));
+      },
+    );
+
+    test('parses native status, hardware info, and command result maps', () {
+      final status = LinuxEnvStatus.fromMap({
+        'installed': true,
+        'prefixPath': '/data/user/0/com.codepulse.studio/files/usr',
+        'homePath': '/data/user/0/com.codepulse.studio/files/home',
+        'diskUsageBytes': 52428800,
+        'diskUsageFormatted': '50 MB',
+        'installedShell': 'bash',
+        'availableTools': {'bash': true, 'git': true, 'node': false},
+        'phase': 'success',
+        'progressFraction': 1.0,
+        'logs': ['[12:00:00] Verified OK'],
+        'hardware': {
+          'arch': 'aarch64',
+          'vaBits': 48,
+          'hasAtomics': true,
+          'relocationMode': 'env_and_text_relocation',
+          'freeSpaceFormatted': '18.4 GB',
+        },
+      });
+
+      expect(status.installed, isTrue);
+      expect(status.installedShell, 'bash');
+      expect(status.availableTools['git'], isTrue);
+      expect(status.availableTools['node'], isFalse);
+      expect(status.phase, EnvInstallerPhase.success);
+      expect(status.hardware.arch, 'aarch64');
+      expect(status.hardware.vaBits, 48);
+      expect(status.hardware.hasAtomics, isTrue);
+
+      final cmdRes = NativeShellResult.fromMap({
+        'exitCode': 0,
+        'output': 'CODEPULSE_ENV_OK',
+        'durationMs': 42,
+        'shellUsed': 'bash',
+      });
+      expect(cmdRes.exitCode, 0);
+      expect(cmdRes.shellUsed, 'bash');
+      expect(cmdRes.output, 'CODEPULSE_ENV_OK');
     });
   });
 }
