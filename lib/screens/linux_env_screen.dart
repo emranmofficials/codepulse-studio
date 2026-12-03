@@ -30,12 +30,11 @@ class _LinuxEnvScreenState extends ConsumerState<LinuxEnvScreen> {
   }
 
   Future<void> _pickLocalZip() async {
-    final result = await FilePicker.pickFiles(
+    final pf = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
-      allowMultiple: false,
     );
-    final path = result?.files.singleOrNull?.path;
+    final path = pf?.path;
     if (path != null && mounted) {
       setState(() {
         _localZipPath = path;
