@@ -36,16 +36,14 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(
-            existing == null ? 'Add Bridge / Remote' : 'Edit Profile',
-          ),
+          title: Text(existing == null ? 'Add Remote Server' : 'Edit Profile'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 SegmentedButton<String>(
                   segments: const [
-                    ButtonSegment(value: 'bridge', label: Text('Go Bridge')),
+                    ButtonSegment(value: 'bridge', label: Text('HTTP Server')),
                     ButtonSegment(
                       value: 'ssh_tunnel',
                       label: Text('SSH Tunnel'),
@@ -60,14 +58,14 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                   controller: nameCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Profile Name',
-                    hintText: 'Termux Local Bridge / My VPS',
+                    hintText: 'My VPS / Dev Workstation',
                   ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: urlCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Bridge HTTP URL',
+                    labelText: 'Server HTTP URL',
                     hintText: 'http://127.0.0.1:41925',
                   ),
                 ),
@@ -77,8 +75,8 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                   obscureText: true,
                   decoration: InputDecoration(
                     labelText: existing?.hasKey == true
-                        ? 'Bearer / Bridge Key (leave blank to keep)'
-                        : 'Bearer / Bridge Key (Optional)',
+                        ? 'Bearer Key (leave blank to keep)'
+                        : 'Bearer Key (Optional)',
                   ),
                 ),
                 if (mode == 'ssh_tunnel') ...[
@@ -114,7 +112,7 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                 final profile = BridgeProfile(
                   id: existing?.id ?? _uuid.v4(),
                   name: nameCtrl.text.trim().isEmpty
-                      ? 'Bridge Profile'
+                      ? 'Remote Server'
                       : nameCtrl.text.trim(),
                   baseUrl: urlCtrl.text.trim().isEmpty
                       ? 'http://127.0.0.1:41925'
@@ -162,6 +160,8 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final engineUi = ref.watch(localEngineProvider);
+    final engine = engineUi.status;
     final bridgeState = ref.watch(bridgeProvider);
     final active = bridgeState.activeProfile;
     final scheme = Theme.of(context).colorScheme;
@@ -169,15 +169,25 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
     final pulse = context.pulseColors;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Remote Server & SSH')),
+      appBar: AppBar(
+        title: const Text('Go IDE Engine & Remote SSH'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh Engine Status & Logs',
+            onPressed: () => ref.read(localEngineProvider.notifier).refresh(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openProfileDialog(),
         icon: const Icon(Icons.add_link_rounded),
-        label: const Text('Add Server'),
+        label: const Text('Add Remote Server'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
         children: [
+          // Built-in Native Android Go Server Card
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -186,73 +196,136 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.lan_outlined, color: scheme.primary),
+                      Icon(
+                        engine.running
+                            ? Icons.memory_rounded
+                            : Icons.power_settings_new_rounded,
+                        color: engine.running
+                            ? pulse.emeraldSuccess
+                            : scheme.primary,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Remote IDE Server & SSH Tunnel',
-                          style: textTheme.titleSmall,
+                          'Built-in Go IDE Server Engine',
+                          style: textTheme.titleMedium,
+                        ),
+                      ),
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(
+                          engine.running
+                              ? 'Running :${engine.port}'
+                              : (engine.bundled ? 'Stopped' : 'Unavailable'),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Optionally connect to a remote HTTP IDE server (local Termux port 41925 or remote VPS/PC via SSH port-forward). Not needed for built-in features.',
+                    engine.bundled
+                        ? 'Native Android Go binary (${engine.binaryPath}) runs locally inside CodePulse Studio.'
+                        : 'Binary path not detected on this runtime (${engine.error ?? 'non-Android or debug desktop'}).',
                     style: textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  if (active != null &&
-                      active.mode == 'ssh_tunnel' &&
-                      active.sshHost.isNotEmpty) ...[
-                    const SizedBox(height: 10),
+                  if (engine.error != null && engine.bundled) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      engine.error!,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: scheme.error,
+                      ),
+                    ),
+                  ],
+                  if (engineUi.probeResult != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'API Probe: ${engineUi.probeResult!.message}',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: engineUi.probeResult!.ok
+                            ? pulse.emeraldSuccess
+                            : scheme.error,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (!engine.running)
+                        FilledButton.icon(
+                          onPressed: engineUi.busy
+                              ? null
+                              : () => ref
+                                    .read(localEngineProvider.notifier)
+                                    .start(),
+                          icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                          label: const Text('Start Go Engine'),
+                        )
+                      else ...[
+                        FilledButton.tonalIcon(
+                          onPressed: engineUi.busy
+                              ? null
+                              : () => ref
+                                    .read(localEngineProvider.notifier)
+                                    .stop(),
+                          icon: const Icon(Icons.stop_rounded, size: 18),
+                          label: const Text('Stop'),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: engineUi.busy
+                              ? null
+                              : () => ref
+                                    .read(localEngineProvider.notifier)
+                                    .restart(),
+                          icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                          label: const Text('Restart'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: () async {
+                            final res = await ref
+                                .read(localEngineProvider.notifier)
+                                .probeApi();
+                            if (!context.mounted) return;
+                            setState(() => _remoteInfo = res.rawJson);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(res.message)),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.health_and_safety_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('Probe Built-in API'),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (engine.logs.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Go Engine Live Logs (${engine.logs.length})',
+                      style: textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 6),
                     Container(
+                      height: 170,
+                      width: double.infinity,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: pulse.codeBg,
                         borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: pulse.borderSubtle),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SelectableText(
-                              BridgeClient.buildSshTunnelCommand(
-                                sshUser: active.sshUser,
-                                sshHost: active.sshHost,
-                                sshPort: active.sshPort,
-                              ),
-                              style: pulse.monoStyle(
-                                context,
-                                color: pulse.codeText,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Copy SSH Tunnel Command',
-                            icon: Icon(
-                              Icons.copy_rounded,
-                              size: 18,
-                              color: pulse.codeText,
-                            ),
-                            onPressed: () {
-                              Clipboard.setData(
-                                ClipboardData(
-                                  text: BridgeClient.buildSshTunnelCommand(
-                                    sshUser: active.sshUser,
-                                    sshHost: active.sshHost,
-                                    sshPort: active.sshPort,
-                                  ),
-                                ),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Copied SSH tunnel command'),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
+                      child: ListView.builder(
+                        itemCount: engine.logs.length,
+                        itemBuilder: (c, i) => Text(
+                          engine.logs[i],
+                          style: pulse.monoStyle(c, color: pulse.codeText),
+                        ),
                       ),
                     ),
                   ],
@@ -260,7 +333,58 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+
+          const SizedBox(height: 16),
+          Text(
+            'Optional Remote Servers & SSH Tunnels',
+            style: textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          if (active != null &&
+              active.mode == 'ssh_tunnel' &&
+              active.sshHost.isNotEmpty) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(
+                        BridgeClient.buildSshTunnelCommand(
+                          sshUser: active.sshUser,
+                          sshHost: active.sshHost,
+                          sshPort: active.sshPort,
+                        ),
+                        style: pulse.monoStyle(context),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Copy SSH Tunnel Command',
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      onPressed: () {
+                        Clipboard.setData(
+                          ClipboardData(
+                            text: BridgeClient.buildSshTunnelCommand(
+                              sshUser: active.sshUser,
+                              sshHost: active.sshHost,
+                              sshPort: active.sshPort,
+                            ),
+                          ),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Copied SSH tunnel command'),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+
           for (final profile in bridgeState.profiles)
             Card(
               margin: const EdgeInsets.only(bottom: 10),
@@ -329,10 +453,8 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                             profile.lastStatus,
                             style: textTheme.labelSmall?.copyWith(
                               color:
-                                  profile.lastStatus.startsWith('Connected') ||
-                                      profile.lastStatus.startsWith(
-                                        'Bridge online',
-                                      )
+                                  profile.lastStatus.startsWith('Go IDE') ||
+                                      profile.lastStatus.startsWith('Connected')
                                   ? pulse.emeraldSuccess
                                   : scheme.onSurfaceVariant,
                             ),
@@ -371,7 +493,7 @@ class _BridgeScreenState extends ConsumerState<BridgeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Last Bridge Health Payload',
+                      'Engine / Server Info Payload',
                       style: textTheme.labelLarge,
                     ),
                     const SizedBox(height: 6),

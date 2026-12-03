@@ -739,8 +739,8 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                   },
                 ),
                 _SidebarNavTile(
-                  icon: Icons.lan_outlined,
-                  label: 'Remote Server & SSH',
+                  icon: Icons.memory_rounded,
+                  label: 'Go IDE Engine & SSH',
                   selected: false,
                   onTap: () {
                     _closeIfDrawer(context);

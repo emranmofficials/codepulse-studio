@@ -19,6 +19,7 @@ import '../services/app_update_service.dart';
 import '../services/bridge_client.dart';
 import '../services/context_builder.dart';
 import '../services/llm_client.dart';
+import '../services/local_engine_service.dart';
 import '../services/mcp_client.dart';
 import '../services/memory_service.dart';
 import '../services/mini_app_manager.dart';
@@ -63,6 +64,9 @@ final mcpClientProvider = Provider<McpClient>(
 );
 final bridgeClientProvider = Provider<BridgeClient>(
   (ref) => BridgeClient(inspector: ref.watch(networkInspectorProvider)),
+);
+final localEngineServiceProvider = Provider<LocalEngineService>(
+  (ref) => LocalEngineService(),
 );
 final miniAppManagerProvider = Provider<MiniAppManager>(
   (ref) => MiniAppManager(),
@@ -1700,7 +1704,7 @@ class BridgeNotifier extends Notifier<BridgeState> {
     if (profiles.isEmpty) {
       final def = BridgeProfile(
         id: 'local_agy_bridge',
-        name: 'Local AntiGem Bridge',
+        name: 'Local Go IDE Server',
         baseUrl: 'http://127.0.0.1:41925',
         mode: 'bridge',
         isActive: true,
@@ -1816,4 +1820,90 @@ class MiniAppsNotifier extends Notifier<List<MiniAppManifest>> {
 final miniAppsProvider =
     NotifierProvider<MiniAppsNotifier, List<MiniAppManifest>>(
       MiniAppsNotifier.new,
+    );
+
+// Built-in Android Go IDE Server Supervisor State
+class LocalEngineUiState {
+  const LocalEngineUiState({
+    this.status = const LocalEngineStatus(),
+    this.busy = false,
+    this.probeResult,
+  });
+
+  final LocalEngineStatus status;
+  final bool busy;
+  final BridgeHealthResult? probeResult;
+
+  LocalEngineUiState copyWith({
+    LocalEngineStatus? status,
+    bool? busy,
+    BridgeHealthResult? probeResult,
+  }) => LocalEngineUiState(
+    status: status ?? this.status,
+    busy: busy ?? this.busy,
+    probeResult: probeResult ?? this.probeResult,
+  );
+}
+
+class LocalEngineNotifier extends Notifier<LocalEngineUiState> {
+  @override
+  LocalEngineUiState build() {
+    Future.microtask(initialize);
+    return const LocalEngineUiState();
+  }
+
+  LocalEngineService get _svc => ref.read(localEngineServiceProvider);
+  BridgeClient get _client => ref.read(bridgeClientProvider);
+
+  Future<void> initialize() async {
+    final s = await _svc.getStatus();
+    state = state.copyWith(status: s);
+    if (s.bundled && !s.running) {
+      await start();
+    }
+  }
+
+  Future<void> refresh() async {
+    final s = await _svc.getStatus();
+    state = state.copyWith(status: s);
+  }
+
+  Future<void> start({int port = 41925}) async {
+    state = state.copyWith(busy: true);
+    final proj = ref.read(workspaceProvider).activeProject;
+    final s = await _svc.startEngine(port: port, workspaceDir: proj?.rootPath);
+    state = state.copyWith(status: s, busy: false);
+    if (s.running) {
+      await Future.delayed(const Duration(milliseconds: 450));
+      await probeApi();
+    }
+  }
+
+  Future<void> stop() async {
+    state = state.copyWith(busy: true);
+    final s = await _svc.stopEngine();
+    state = state.copyWith(status: s, busy: false);
+  }
+
+  Future<void> restart() async {
+    await stop();
+    await Future.delayed(const Duration(milliseconds: 300));
+    await start(port: state.status.port);
+  }
+
+  Future<BridgeHealthResult> probeApi() async {
+    final st = await _svc.getStatus();
+    final res = await _client.checkHealth(
+      baseUrl: st.baseUrl,
+      customHeaderName: st.headerName,
+    );
+    final refreshed = await _svc.getStatus();
+    state = state.copyWith(status: refreshed, probeResult: res);
+    return res;
+  }
+}
+
+final localEngineProvider =
+    NotifierProvider<LocalEngineNotifier, LocalEngineUiState>(
+      LocalEngineNotifier.new,
     );

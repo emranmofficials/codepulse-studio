@@ -497,8 +497,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.lan_outlined),
-                    title: const Text('Remote Server & SSH'),
+                    leading: const Icon(Icons.memory_rounded),
+                    title: const Text('Go IDE Engine & SSH'),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push(AppRoutes.bridge),
                   ),

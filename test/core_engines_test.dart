@@ -6,6 +6,7 @@ import 'package:codepulse_studio/services/agent_runtime.dart';
 import 'package:codepulse_studio/services/app_update_service.dart';
 import 'package:codepulse_studio/services/bridge_client.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
+import 'package:codepulse_studio/services/local_engine_service.dart';
 import 'package:codepulse_studio/services/mini_app_manager.dart';
 import 'package:codepulse_studio/services/network_inspector.dart';
 import 'package:codepulse_studio/services/prompt_expander.dart';
@@ -340,6 +341,34 @@ void main() {
         });
         expect(bad.errors.length, 3);
         expect(bad.warnings.length, 1);
+      },
+    );
+  });
+
+  group('LocalEngineStatus & Framed Headers', () {
+    test(
+      'parses native MethodChannel status map and builds framed auth headers',
+      () {
+        final status = LocalEngineStatus.fromMap({
+          'bundled': true,
+          'binaryPath': '/data/app/lib/arm64/libcodepulse_bridge.so',
+          'running': true,
+          'port': 41925,
+          'headerName': 'x-agabc123def456_9qx',
+          'logs': ['[supervisor] Started'],
+        });
+        expect(status.bundled, isTrue);
+        expect(status.running, isTrue);
+        expect(status.baseUrl, 'http://127.0.0.1:41925');
+        expect(status.logs.length, 1);
+
+        final headers = BridgeClient.buildHeaders(
+          customHeaderName: status.headerName,
+        );
+        expect(headers['x-agabc123def456_9qx'], '1');
+
+        final redacted = NetworkInspectorService.redactHeaders(headers);
+        expect(redacted['x-agabc123def456_9qx'], '***');
       },
     );
   });

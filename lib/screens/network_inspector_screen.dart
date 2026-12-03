@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
 import '../core/theme/app_theme.dart';
 import '../models/feature_models.dart';
 import '../providers/app_providers.dart';
@@ -63,10 +64,7 @@ class _NetworkInspectorScreenState
                 ],
               ),
               const SizedBox(height: 8),
-              SelectableText(
-                entry.url,
-                style: pulse.monoStyle(ctx),
-              ),
+              SelectableText(entry.url, style: pulse.monoStyle(ctx)),
               const SizedBox(height: 12),
               if (entry.requestHeaders.isNotEmpty) ...[
                 Text('Headers (Redacted)', style: textTheme.labelLarge),
@@ -171,7 +169,7 @@ class _NetworkInspectorScreenState
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
               children: [
-                for (final tag in const ['ALL', 'LLM', 'MCP', 'BRIDGE', 'ERR'])
+                for (final tag in const ['ALL', 'ENGINE', 'LLM', 'MCP', 'ERR'])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
@@ -206,9 +204,7 @@ class _NetworkInspectorScreenState
                 if (filtered.isEmpty) {
                   return Center(
                     child: Text(
-                      enabled
-                          ? 'No captured HTTP/API calls yet.'
-                          : 'Network Inspector is paused (toggle switch above).',
+                      enabled ? 'No captured HTTP/API calls yet.' : 'Network Inspector is paused (toggle switch above).',
                       style: textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

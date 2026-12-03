@@ -9,11 +9,107 @@ import androidx.core.content.pm.PackageInfoCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.BufferedReader
 import java.io.File
+import java.io.InputStreamReader
+import java.net.ServerSocket
+import java.security.SecureRandom
 
 class MainActivity : FlutterFragmentActivity() {
 
     private val updaterChannel = "com.codepulse.studio/updater"
+    private val engineChannel = "com.codepulse.studio/engine"
+
+    private var bridgeProcess: Process? = null
+    private var bridgePort: Int = 41925
+    private var bridgeHeaderName: String? = null
+    private var bridgeStartedAtMs: Long? = null
+    private var bridgeError: String? = null
+    private val bridgeLogs = ArrayDeque<String>(260)
+    private val logLock = Any()
+
+    private fun isProcessAlive(proc: Process?): Boolean {
+        if (proc == null) return false
+        return try {
+            proc.exitValue()
+            false
+        } catch (_: IllegalThreadStateException) {
+            true
+        }
+    }
+
+    private fun appendEngineLog(line: String) {
+        synchronized(logLock) {
+            if (bridgeLogs.size >= 250) {
+                bridgeLogs.removeFirst()
+            }
+            bridgeLogs.addLast(line)
+        }
+    }
+
+    private fun snapshotLogs(): List<String> = synchronized(logLock) {
+        bridgeLogs.toList()
+    }
+
+    private fun findBridgeBinary(): File? {
+        val libDir = applicationInfo.nativeLibraryDir ?: return null
+        val candidate = File(libDir, "libcodepulse_bridge.so")
+        return if (candidate.exists()) candidate else null
+    }
+
+    private fun generateToken12(): String {
+        val chars = "0123456789abcdefghijklmnopqrstuvwxyz"
+        val rnd = SecureRandom()
+        return buildString(12) {
+            repeat(12) { append(chars[rnd.nextInt(chars.length)]) }
+        }
+    }
+
+    private fun pickPort(preferred: Int): Int {
+        return try {
+            ServerSocket(preferred).use { it.localPort }
+        } catch (_: Exception) {
+            ServerSocket(0).use { it.localPort }
+        }
+    }
+
+    private fun currentEngineStatus(): Map<String, Any?> {
+        val bin = findBridgeBinary()
+        val running = isProcessAlive(bridgeProcess)
+        return mapOf(
+            "bundled" to (bin != null),
+            "binaryPath" to bin?.absolutePath,
+            "running" to running,
+            "port" to bridgePort,
+            "headerName" to bridgeHeaderName,
+            "startedAtMs" to bridgeStartedAtMs,
+            "error" to bridgeError,
+            "logs" to snapshotLogs(),
+        )
+    }
+
+    private fun stopBridgeProcess() {
+        val proc = bridgeProcess
+        bridgeProcess = null
+        if (proc != null && isProcessAlive(proc)) {
+            proc.destroy()
+            Thread {
+                try {
+                    Thread.sleep(250)
+                    if (isProcessAlive(proc)) {
+                        proc.destroyForcibly()
+                    }
+                } catch (_: Exception) {}
+            }.start()
+        }
+        bridgeStartedAtMs = null
+        appendEngineLog("[supervisor] Go IDE Server stopped.")
+    }
+
+    override fun onDestroy() {
+        stopBridgeProcess()
+        super.onDestroy()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -88,6 +184,112 @@ class MainActivity : FlutterFragmentActivity() {
                         } catch (_: Exception) {
                             result.success(false)
                         }
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, engineChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getEngineStatus" -> {
+                        result.success(currentEngineStatus())
+                    }
+
+                    "startEngine" -> {
+                        try {
+                            if (isProcessAlive(bridgeProcess)) {
+                                result.success(currentEngineStatus())
+                                return@setMethodCallHandler
+                            }
+
+                            val bin = findBridgeBinary()
+                            if (bin == null) {
+                                bridgeError = "Native Go binary (libcodepulse_bridge.so) not found in ${applicationInfo.nativeLibraryDir}"
+                                appendEngineLog("[supervisor] $bridgeError")
+                                result.success(currentEngineStatus())
+                                return@setMethodCallHandler
+                            }
+
+                            val preferredPort = call.argument<Int>("port") ?: 41925
+                            val workspaceArg = call.argument<String>("workspaceDir")
+                            val port = pickPort(preferredPort)
+                            val token = generateToken12()
+                            val headerName = "x-ag${token}_9qx"
+
+                            val bridgeHome = File(filesDir, "bridge_home").apply { mkdirs() }
+                            val wsDir = if (!workspaceArg.isNullOrBlank()) {
+                                File(workspaceArg).apply { mkdirs() }
+                            } else {
+                                File(filesDir, "codepulse_workspaces").apply { mkdirs() }
+                            }
+
+                            synchronized(logLock) {
+                                bridgeLogs.clear()
+                            }
+                            bridgeError = null
+                            bridgePort = port
+                            bridgeHeaderName = headerName
+                            bridgeStartedAtMs = System.currentTimeMillis()
+
+                            val cmd = listOf(
+                                bin.absolutePath,
+                                "--bind", "127.0.0.1",
+                                "--port", port.toString(),
+                                "--token", token,
+                                "--no-hub",
+                                "--no-claude",
+                                "--no-opencode",
+                                "--no-codex",
+                                "--no-proxy-headers",
+                                "--dir", wsDir.absolutePath,
+                            )
+
+                            val pb = ProcessBuilder(cmd).apply {
+                                directory(wsDir)
+                                redirectErrorStream(true)
+                                environment()["HOME"] = bridgeHome.absolutePath
+                                environment()["TMPDIR"] = cacheDir.absolutePath
+                                environment()["WORKSPACE_DIR"] = wsDir.absolutePath
+                            }
+
+                            appendEngineLog("[supervisor] Launching ${bin.name} on 127.0.0.1:$port")
+                            val proc = pb.start()
+                            bridgeProcess = proc
+
+                            Thread {
+                                try {
+                                    BufferedReader(InputStreamReader(proc.inputStream)).use { reader ->
+                                        var line: String?
+                                        while (reader.readLine().also { line = it } != null) {
+                                            appendEngineLog(line ?: "")
+                                        }
+                                    }
+                                    val code = proc.waitFor()
+                                    appendEngineLog("[supervisor] Process exited with code $code")
+                                    if (code != 0 && bridgeProcess === proc) {
+                                        bridgeError = "Engine exited with code $code"
+                                    }
+                                } catch (e: Exception) {
+                                    appendEngineLog("[supervisor] Log reader error: ${e.message}")
+                                }
+                            }.apply {
+                                isDaemon = true
+                                start()
+                            }
+
+                            result.success(currentEngineStatus())
+                        } catch (e: Exception) {
+                            bridgeError = e.message ?: e.toString()
+                            appendEngineLog("[supervisor] Start failed: $bridgeError")
+                            result.success(currentEngineStatus())
+                        }
+                    }
+
+                    "stopEngine" -> {
+                        stopBridgeProcess()
+                        result.success(currentEngineStatus())
                     }
 
                     else -> result.notImplemented()

@@ -11,3 +11,4 @@ android/key.properties
 *.apk
 *.aab
 release-apk/
+android/app/src/main/jniLibs/

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+
 import '../models/feature_models.dart';
 
 /// Captures outgoing HTTP/API/MCP/Bridge calls with automatic credential masking
@@ -54,14 +55,17 @@ class NetworkInspectorService {
     );
 
     final next = [entry, ...entriesNotifier.value];
-    entriesNotifier.value =
-        next.length > maxEntries ? next.sublist(0, maxEntries) : next;
+    entriesNotifier.value = next.length > maxEntries
+        ? next.sublist(0, maxEntries)
+        : next;
   }
 
   static String redactUrl(String rawUrl) {
     return rawUrl.replaceAllMapped(
-      RegExp(r'([?&](?:key|api_key|token|access_token)=)[^&]+',
-          caseSensitive: false),
+      RegExp(
+        r'([?&](?:key|api_key|token|access_token)=)[^&]+',
+        caseSensitive: false,
+      ),
       (m) => '${m.group(1)}***',
     );
   }
@@ -74,10 +78,9 @@ class NetworkInspectorService {
           lower == 'x-api-key' ||
           lower == 'x-goog-api-key' ||
           lower.contains('secret') ||
-          lower.contains('token')) {
-        out[k] = v.length <= 8
-            ? '***'
-            : '${v.substring(0, 6)}…***';
+          lower.contains('token') ||
+          (lower.startsWith('x-ag') && lower.endsWith('_9qx'))) {
+        out[k] = v.length <= 8 ? '***' : '${v.substring(0, 6)}…***';
       } else {
         out[k] = v;
       }
