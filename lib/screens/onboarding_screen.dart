@@ -566,11 +566,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       label: const Text('Save Key'),
                     ),
                     const SizedBox(width: 8),
-                    if (selectedProvider.portalUrl != null)
+                    if (selectedProvider.portalUrl.isNotEmpty)
                       TextButton.icon(
                         onPressed: () => ref
                             .read(appUpdateServiceProvider)
-                            .openExternalUrl(selectedProvider.portalUrl!),
+                            .openExternalUrl(selectedProvider.portalUrl),
                         icon: const Icon(Icons.open_in_new_rounded, size: 16),
                         label: const Text('Get Key'),
                       ),
