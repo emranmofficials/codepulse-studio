@@ -119,6 +119,8 @@ class AppSettingsState {
     this.editorFontSize = 13.5,
     this.groupByWorkspace = true,
     this.showArchivedChats = false,
+    this.onboardingCompleted = false,
+    this.settingsLoaded = false,
   });
 
   final double compactionThreshold;
@@ -138,6 +140,8 @@ class AppSettingsState {
   final double editorFontSize;
   final bool groupByWorkspace;
   final bool showArchivedChats;
+  final bool onboardingCompleted;
+  final bool settingsLoaded;
 
   AppSettingsState copyWith({
     double? compactionThreshold,
@@ -157,6 +161,8 @@ class AppSettingsState {
     double? editorFontSize,
     bool? groupByWorkspace,
     bool? showArchivedChats,
+    bool? onboardingCompleted,
+    bool? settingsLoaded,
   }) {
     return AppSettingsState(
       compactionThreshold: compactionThreshold ?? this.compactionThreshold,
@@ -178,6 +184,8 @@ class AppSettingsState {
       editorFontSize: editorFontSize ?? this.editorFontSize,
       groupByWorkspace: groupByWorkspace ?? this.groupByWorkspace,
       showArchivedChats: showArchivedChats ?? this.showArchivedChats,
+      onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      settingsLoaded: settingsLoaded ?? this.settingsLoaded,
     );
   }
 }
@@ -224,7 +232,15 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       ),
       groupByWorkspace: prefs.getBool('cp_group_by_workspace') ?? true,
       showArchivedChats: prefs.getBool('cp_show_archived_chats') ?? false,
+      onboardingCompleted: prefs.getBool('cp_onboarding_completed') ?? false,
+      settingsLoaded: true,
     );
+  }
+
+  Future<void> setOnboardingCompleted(bool val) async {
+    state = state.copyWith(onboardingCompleted: val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cp_onboarding_completed', val);
   }
 
   Future<void> setNetworkInspectorEnabled(bool val) async {

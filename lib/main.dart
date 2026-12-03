@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
+
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/app_providers.dart';
@@ -22,6 +23,7 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
   bool _unlocked = true;
   bool _checkedBio = false;
   bool _checkedUpdate = false;
+  bool _launchedOnboarding = false;
 
   @override
   void initState() {
@@ -44,9 +46,9 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
     }
 
     try {
-      final info = await ref.read(appUpdateServiceProvider).checkForUpdates(
-            betaEnabled: settings.betaUpdates,
-          );
+      final info = await ref
+          .read(appUpdateServiceProvider)
+          .checkForUpdates(betaEnabled: settings.betaUpdates);
       await ref.read(appSettingsProvider.notifier).markUpdateCheckedNow();
       final navCtx = rootNavigatorKey.currentContext;
       if (info != null && navCtx != null && navCtx.mounted) {
@@ -59,16 +61,34 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
 
   @override
   Widget build(BuildContext context) {
-    final bioRequired =
-        ref.watch(appSettingsProvider.select((s) => s.biometricLock));
-    final themeMode =
-        ref.watch(appSettingsProvider.select((s) => s.themeMode));
-    final darkThemeId =
-        ref.watch(appSettingsProvider.select((s) => s.darkThemeId));
-    final lightThemeId =
-        ref.watch(appSettingsProvider.select((s) => s.lightThemeId));
-    final customThemes =
-        ref.watch(appSettingsProvider.select((s) => s.customThemes));
+    final bioRequired = ref.watch(
+      appSettingsProvider.select((s) => s.biometricLock),
+    );
+    final themeMode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
+    final darkThemeId = ref.watch(
+      appSettingsProvider.select((s) => s.darkThemeId),
+    );
+    final lightThemeId = ref.watch(
+      appSettingsProvider.select((s) => s.lightThemeId),
+    );
+    final customThemes = ref.watch(
+      appSettingsProvider.select((s) => s.customThemes),
+    );
+    final settingsLoaded = ref.watch(
+      appSettingsProvider.select((s) => s.settingsLoaded),
+    );
+    final onboardingCompleted = ref.watch(
+      appSettingsProvider.select((s) => s.onboardingCompleted),
+    );
+
+    if (settingsLoaded && !onboardingCompleted && !_launchedOnboarding) {
+      _launchedOnboarding = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          appRouter.go(AppRoutes.onboarding);
+        }
+      });
+    }
 
     if (bioRequired && !_checkedBio) {
       _checkedBio = true;

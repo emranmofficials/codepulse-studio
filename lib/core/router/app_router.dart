@@ -14,6 +14,7 @@ import '../../screens/memory_checkpoints_screen.dart';
 import '../../screens/mini_apps_screen.dart';
 import '../../screens/network_inspector_screen.dart';
 import '../../screens/notes_screen.dart';
+import '../../screens/onboarding_screen.dart';
 import '../../screens/preview_screen.dart';
 import '../../screens/providers_screen.dart';
 import '../../screens/settings_screen.dart';
@@ -44,6 +45,7 @@ class AppRoutes {
   static const github = '/github';
   static const skills = '/skills';
   static const linuxEnv = '/linux-env';
+  static const onboarding = '/onboarding';
 }
 
 class DiffViewerArgs {
@@ -190,6 +192,11 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.linuxEnv,
       builder: (context, state) => const LinuxEnvScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.onboarding,
+      builder: (context, state) => const OnboardingScreen(),
     ),
   ],
 );

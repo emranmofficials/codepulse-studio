@@ -483,6 +483,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined),
+                    title: const Text('First-Launch Setup Wizard'),
+                    subtitle: const Text(
+                      'Re-run Provider & Termux/Linux Bootstrap onboarding',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.onboarding),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
                     leading: const Icon(Icons.apps_rounded),
                     title: const Text('Mini-Apps Studio & Runner'),
                     trailing: const Icon(Icons.chevron_right_rounded),
