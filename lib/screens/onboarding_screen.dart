@@ -6,6 +6,7 @@ import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/provider_models.dart';
 import '../providers/app_providers.dart';
+import '../services/cli_agents_service.dart';
 import '../services/linux_env_service.dart';
 import '../widgets/codepulse_logo.dart';
 
@@ -154,11 +155,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         'You can change themes, providers & environment anytime in Settings.',
       ),
       1 => (
-        Icons.hub_outlined,
-        'Connect an AI Provider',
-        'Pick your default coding model and encrypt your API key in Android Keystore, or skip and configure later.',
+        Icons.smart_toy_outlined,
+        'Choose Your Coding Agent',
+        'CLI-first setup: pick your primary agent (Claude Code, OpenCode, Codex, AGY Hub, or built-in Direct API Engine).',
         'Continue to Environment',
-        'Keys stay encrypted locally inside CredentialVault.',
+        'Switch agents or install & sign in anytime from CLI Agents Manager.',
       ),
       _ => (
         Icons.layers_outlined,
@@ -495,6 +496,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required List<AiProviderConfig> featuredProviders,
     required AiProviderConfig selectedProvider,
   }) {
+    final cliState = ref.watch(cliAgentsProvider);
+    final activeAgent = cliState.activeAgent;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -504,92 +508,192 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Quick-Start Providers', style: textTheme.titleSmall),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final p in featuredProviders)
-                      ChoiceChip(
-                        avatar: p.hasKey
-                            ? Icon(
-                                Icons.verified_rounded,
-                                size: 16,
-                                color: pulse.emeraldSuccess,
-                              )
-                            : null,
-                        label: Text(p.name),
-                        selected: p.id == selectedProvider.id,
-                        onSelected: (_) {
-                          setState(() {
-                            _selectedProviderId = p.id;
-                            _keyFeedback = null;
-                          });
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
                 Text(
-                  selectedProvider.hasKey
-                      ? '${selectedProvider.name} already has a saved key.'
-                      : 'Enter API Key for ${selectedProvider.name}',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: selectedProvider.hasKey
-                        ? pulse.emeraldSuccess
-                        : scheme.onSurfaceVariant,
-                  ),
+                  'Primary Agent Engine (CLI-First)',
+                  style: textTheme.titleSmall,
                 ),
                 const SizedBox(height: 8),
-                TextField(
-                  controller: _apiKeyCtrl,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: '${selectedProvider.name} API Key',
-                    hintText: 'sk-... / AIza...',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    FilledButton.tonalIcon(
-                      onPressed: _savingKey
-                          ? null
-                          : () => _saveProviderKey(selectedProvider),
-                      icon: _savingKey
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.key_rounded, size: 18),
-                      label: const Text('Save Key'),
-                    ),
-                    const SizedBox(width: 8),
-                    if (selectedProvider.portalUrl.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: () => ref
-                            .read(appUpdateServiceProvider)
-                            .openExternalUrl(selectedProvider.portalUrl),
-                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                        label: const Text('Get Key'),
+                for (final kind in CliAgentKind.values)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      onTap: () => ref
+                          .read(cliAgentsProvider.notifier)
+                          .setActiveAgent(kind),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: activeAgent == kind
+                                ? scheme.primary
+                                : scheme.outlineVariant,
+                            width: activeAgent == kind ? 1.5 : 1.0,
+                          ),
+                          color: activeAgent == kind
+                              ? scheme.primaryContainer.withAlpha(45)
+                              : null,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              activeAgent == kind
+                                  ? Icons.radio_button_checked_rounded
+                                  : Icons.radio_button_off_rounded,
+                              color: activeAgent == kind
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          kind.title,
+                                          style: textTheme.titleSmall,
+                                        ),
+                                      ),
+                                      Chip(
+                                        label: Text(kind.badge),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    ],
+                                  ),
+                                  Text(
+                                    kind.subtitle,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                  ],
-                ),
-                if (_keyFeedback != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _keyFeedback!,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: pulse.emeraldSuccess,
                     ),
+                  ),
+                if (activeAgent.isCliBacked) ...[
+                  const SizedBox(height: 4),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await _finishOnboarding();
+                      if (mounted) {
+                        appRouter.push(AppRoutes.cliAgents);
+                      }
+                    },
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: const Text('Install CLI & Sign In with OAuth'),
                   ),
                 ],
               ],
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        if (activeAgent == CliAgentKind.api)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Quick-Start API Providers',
+                    style: textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final p in featuredProviders)
+                        ChoiceChip(
+                          avatar: p.hasKey
+                              ? Icon(
+                                  Icons.verified_rounded,
+                                  size: 16,
+                                  color: pulse.emeraldSuccess,
+                                )
+                              : null,
+                          label: Text(p.name),
+                          selected: p.id == selectedProvider.id,
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedProviderId = p.id;
+                              _keyFeedback = null;
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    selectedProvider.hasKey
+                        ? '${selectedProvider.name} already has a saved key.'
+                        : 'Enter API Key for ${selectedProvider.name}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: selectedProvider.hasKey
+                          ? pulse.emeraldSuccess
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _apiKeyCtrl,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: '${selectedProvider.name} API Key',
+                      hintText: 'sk-... / AIza...',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _savingKey
+                            ? null
+                            : () => _saveProviderKey(selectedProvider),
+                        icon: _savingKey
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.key_rounded, size: 18),
+                        label: const Text('Save Key'),
+                      ),
+                      const SizedBox(width: 8),
+                      if (selectedProvider.portalUrl.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () => ref
+                              .read(appUpdateServiceProvider)
+                              .openExternalUrl(selectedProvider.portalUrl),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: const Text('Get Key'),
+                        ),
+                    ],
+                  ),
+                  if (_keyFeedback != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _keyFeedback!,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: pulse.emeraldSuccess,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

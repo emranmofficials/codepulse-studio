@@ -6,6 +6,7 @@ import 'package:codepulse_studio/services/agent_runtime.dart';
 import 'package:codepulse_studio/services/app_update_service.dart';
 import 'package:codepulse_studio/services/bridge_client.dart';
 import 'package:codepulse_studio/services/browser_helper.dart';
+import 'package:codepulse_studio/services/cli_agents_service.dart';
 import 'package:codepulse_studio/services/github_service.dart';
 import 'package:codepulse_studio/services/linux_env_service.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
@@ -561,6 +562,52 @@ description: Validate HTTP inputs and enforce rate limits
         ),
         greaterThanOrEqualTo(7.0),
       );
+    });
+  });
+
+  group('CliAgentsService & CLI-First Parsers', () {
+    test('parses Claude, OpenCode, Codex statuses & OAuth sessions', () {
+      expect(CliAgentKind.fromId('claude'), CliAgentKind.claude);
+      expect(CliAgentKind.fromId('opencode'), CliAgentKind.opencode);
+      expect(CliAgentKind.fromId('api'), CliAgentKind.api);
+
+      final headers = CliAgentsService.buildAuthHeaders('x-ag123456789012_9qx');
+      expect(headers['x-ag123456789012_9qx'], 'true');
+
+      final claude = CliAgentsService.parseClaudeStatusJson({
+        'installed': true,
+        'version': '2.1.40',
+        'bin_path': '/data/user/0/com.codepulse.studio/files/usr/bin/claude',
+        'auth': {'loggedIn': true, 'email': 'dev@example.com'},
+      });
+      expect(claude.installed, isTrue);
+      expect(claude.loggedIn, isTrue);
+      expect(claude.accountLabel, 'dev@example.com');
+
+      final opencode = CliAgentsService.parseOpenCodeStatusJson({
+        'installed': true,
+        'running': true,
+        'version': '0.9.1',
+        'binary': '/home/.opencode/bin/opencode',
+      });
+      expect(opencode.installed, isTrue);
+      expect(opencode.running, isTrue);
+
+      final codex = CliAgentsService.parseCodexStatusJson({
+        'installed': false,
+        'disabled': true,
+      });
+      expect(codex.installed, isFalse);
+      expect(codex.disabled, isTrue);
+
+      final login = ClaudeOAuthSession.fromJson({
+        'login_id': 'lg-1',
+        'method': 'claudeai',
+        'state': 'pending',
+        'automatic_url': 'https://claude.ai/oauth/authorize',
+      });
+      expect(login.loginId, 'lg-1');
+      expect(login.automaticUrl, contains('claude.ai'));
     });
   });
 }

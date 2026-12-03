@@ -703,6 +703,15 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                   },
                 ),
                 _SidebarNavTile(
+                  icon: Icons.smart_toy_outlined,
+                  label: 'CLI Agents & OAuth',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.cliAgents);
+                  },
+                ),
+                _SidebarNavTile(
                   icon: Icons.layers_outlined,
                   label: 'Linux / Termux Env',
                   selected: false,

@@ -9,6 +9,7 @@ class LocalEngineStatus {
     this.headerName,
     this.startedAtMs,
     this.error,
+    this.enabledAgents = const [],
     this.logs = const [],
   });
 
@@ -19,6 +20,7 @@ class LocalEngineStatus {
   final String? headerName;
   final int? startedAtMs;
   final String? error;
+  final List<String> enabledAgents;
   final List<String> logs;
 
   String get baseUrl => 'http://127.0.0.1:$port';
@@ -28,6 +30,10 @@ class LocalEngineStatus {
     final logs = rawLogs is List
         ? rawLogs.map((e) => e.toString()).toList()
         : const <String>[];
+    final rawAgents = map['enabledAgents'];
+    final agents = rawAgents is List
+        ? rawAgents.map((e) => e.toString()).toList()
+        : const <String>[];
     return LocalEngineStatus(
       bundled: (map['bundled'] as bool?) ?? false,
       binaryPath: map['binaryPath'] as String?,
@@ -36,6 +42,7 @@ class LocalEngineStatus {
       headerName: map['headerName'] as String?,
       startedAtMs: (map['startedAtMs'] as num?)?.toInt(),
       error: map['error'] as String?,
+      enabledAgents: agents,
       logs: logs,
     );
   }
@@ -65,11 +72,23 @@ class LocalEngineService {
   Future<LocalEngineStatus> startEngine({
     int port = 41925,
     String? workspaceDir,
+    bool enableHub = false,
+    bool enableClaude = true,
+    bool enableOpencode = true,
+    bool enableCodex = true,
+    bool restartIfRunning = false,
   }) async {
     try {
       final raw = await _channel.invokeMapMethod<Object?, Object?>(
-        'startEngine',
-        {'port': port, if (workspaceDir != null) 'workspaceDir': workspaceDir},
+        restartIfRunning ? 'restartEngine' : 'startEngine',
+        {
+          'port': port,
+          if (workspaceDir != null) 'workspaceDir': workspaceDir,
+          'enableHub': enableHub,
+          'enableClaude': enableClaude,
+          'enableOpencode': enableOpencode,
+          'enableCodex': enableCodex,
+        },
       );
       if (raw == null) return const LocalEngineStatus();
       return LocalEngineStatus.fromMap(raw);

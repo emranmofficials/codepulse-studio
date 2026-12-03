@@ -1,15 +1,16 @@
 {
-  "version_code": 11,
-  "version_name": "2.0.0",
+  "version_code": 12,
+  "version_name": "2.1.0",
   "min_supported_version_code": 1,
   "changelog": [
-    "Permanent release signing keystore configured so future CodePulse updates install cleanly without uninstalling",
-    "Removed all remaining AntiGem branding strings across themes, onboarding, rootfs installer, and Go IDE server logs"
+    "CLI-First Multi-Agent Architecture: Switch seamlessly between Claude Code CLI, OpenCode CLI (200+ providers), OpenAI Codex CLI, Antigravity Hub, and Direct API Engine",
+    "Termux CLI Installer & OAuth Login Manager: One-tap install/update for CLI binaries inside Termux with live install logs, Claude.ai OAuth + code flow, OpenCode provider OAuth/API keys, Codex ChatGPT OAuth, and AGY Hub accounts",
+    "Updated First-Launch Onboarding Step 2 for CLI-First coding agent selection & upgraded Go Bridge dynamic agent flags + Claude glibc launcher"
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 11,
-    "version_name": "2.0.0",
+    "version_code": 12,
+    "version_name": "2.1.0",
     "changelog": []
   }
 }

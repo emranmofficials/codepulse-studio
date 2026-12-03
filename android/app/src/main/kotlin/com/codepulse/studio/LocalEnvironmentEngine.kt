@@ -159,6 +159,68 @@ class LocalEnvironmentEngine(private val context: Context) {
         return bin.exists() && bin.isDirectory && hasShell && home.exists()
     }
 
+    fun getClaudeWrapperFile(): File = File(getBinDir(), "claude")
+
+    fun ensureClaudeWrapper() {
+        runCatching {
+            val prefixDir = getPrefixDir()
+            val homeDir = getHomeDir()
+            val binDir = getBinDir()
+            if (!binDir.exists()) return
+            val loaderName = if (isX86_64()) "ld-linux-x86-64.so.2" else "ld-linux-aarch64.so.1"
+            val shimExport = if (isX86_64()) "export LD_AUDIT=\"\$GLIBC_LIB/libantigem_sigsys.so\"\n" else ""
+            val bashOrSh = if (File(binDir, "bash").exists()) "${binDir.absolutePath}/bash" else "${binDir.absolutePath}/sh"
+            val script = """
+#!$bashOrSh
+# Claude Code launcher written by CodePulse
+VERSIONS_DIR="${homeDir.absolutePath}/.local/share/claude/versions"
+GLIBC_LIB="${prefixDir.absolutePath}/glibc/lib"
+LOADER="${'$'}GLIBC_LIB/$loaderName"
+TARGET=""
+if [ -d "${'$'}VERSIONS_DIR" ]; then
+    for v in ${'$'}(ls -1 "${'$'}VERSIONS_DIR" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+${'$'}' | sort -V -r); do
+        if [ -f "${'$'}VERSIONS_DIR/${'$'}v" ] && [ -s "${'$'}VERSIONS_DIR/${'$'}v" ]; then
+            TARGET="${'$'}VERSIONS_DIR/${'$'}v"
+            break
+        fi
+    done
+fi
+if [ -z "${'$'}TARGET" ]; then
+    for f in "${prefixDir.absolutePath}/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe" "${prefixDir.absolutePath}/lib/node_modules/@anthropic-ai/claude-code/bin/claude"; do
+        if [ -f "${'$'}f" ]; then
+            TARGET="${'$'}f"
+            break
+        fi
+    done
+fi
+if [ -z "${'$'}TARGET" ]; then
+    echo "Claude Code CLI is not installed. Install it in CodePulse -> CLI Agents Manager." >&2
+    exit 127
+fi
+if [ ! -x "${'$'}LOADER" ]; then
+    echo "The glibc runtime is missing (${'$'}LOADER). Reinstall Full Linux Rootfs in CodePulse." >&2
+    exit 127
+fi
+unset LD_PRELOAD
+${shimExport}exec "${'$'}LOADER" --library-path "${'$'}GLIBC_LIB" "${'$'}TARGET" "${'$'}@"
+""".trimStart()
+            val wrapper = getClaudeWrapperFile()
+            if (!wrapper.exists() || isSymlink(wrapper) || wrapper.readText() != script) {
+                if (isSymlink(wrapper)) wrapper.delete()
+                wrapper.writeText(script)
+                wrapper.setExecutable(true, false)
+                wrapper.setReadable(true, false)
+            }
+            val localBin = File(homeDir, ".local/bin").apply { mkdirs() }
+            val link = File(localBin, "claude")
+            val targetMatches = runCatching { Os.readlink(link.absolutePath) == wrapper.absolutePath }.getOrDefault(false)
+            if (!targetMatches) {
+                deleteFileOrSymlink(link)
+                Os.symlink(wrapper.absolutePath, link.absolutePath)
+            }
+        }
+    }
+
     private fun installedShellName(): String? {
         val bin = getBinDir()
         for (candidate in listOf("bash", "zsh", "dash", "sh", "busybox")) {

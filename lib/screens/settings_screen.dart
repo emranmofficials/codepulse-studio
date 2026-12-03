@@ -486,10 +486,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     leading: const Icon(Icons.auto_awesome_outlined),
                     title: const Text('First-Launch Setup Wizard'),
                     subtitle: const Text(
-                      'Re-run Provider & Termux/Linux Bootstrap onboarding',
+                      'Re-run CLI Agents & Termux/Linux Bootstrap onboarding',
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push(AppRoutes.onboarding),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.smart_toy_outlined),
+                    title: const Text('CLI Agents & OAuth Manager'),
+                    subtitle: Text(
+                      ref.watch(
+                        cliAgentsProvider.select(
+                          (c) => 'Active Engine: ${c.activeAgent.title}',
+                        ),
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.cliAgents),
                   ),
                   const Divider(height: 1),
                   ListTile(

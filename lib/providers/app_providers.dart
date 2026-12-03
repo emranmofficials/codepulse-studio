@@ -17,6 +17,7 @@ import '../models/provider_models.dart';
 import '../services/agent_runtime.dart';
 import '../services/app_update_service.dart';
 import '../services/bridge_client.dart';
+import '../services/cli_agents_service.dart';
 import '../services/context_builder.dart';
 import '../services/github_service.dart';
 import '../services/linux_env_service.dart';
@@ -76,6 +77,9 @@ final localEngineServiceProvider = Provider<LocalEngineService>(
 );
 final linuxEnvServiceProvider = Provider<LinuxEnvService>(
   (ref) => LinuxEnvService(),
+);
+final cliAgentsServiceProvider = Provider<CliAgentsService>(
+  (ref) => CliAgentsService(inspector: ref.watch(networkInspectorProvider)),
 );
 final miniAppManagerProvider = Provider<MiniAppManager>(
   (ref) => MiniAppManager(),
@@ -1307,6 +1311,25 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     }
 
     final settings = ref.read(appSettingsProvider);
+    final activeAgent = ref.read(cliAgentsProvider).activeAgent;
+
+    if (activeAgent != CliAgentKind.api) {
+      await _runViaCliAgent(
+        agent: activeAgent,
+        projectId: project.id,
+        projectRoot: project.rootPath,
+        sessionId: session.id,
+        assistantId: assistantId,
+        assistantCreatedAt: assistantPlaceholder.createdAt,
+        prompt: expansion.expandedPrompt,
+      );
+      if (state.queuedPrompts.isNotEmpty && !_cancelRequested) {
+        final nextPrompt = state.queuedPrompts.first;
+        state = state.copyWith(queuedPrompts: state.queuedPrompts.sublist(1));
+        await sendPrompt(nextPrompt);
+      }
+      return;
+    }
 
     final result = await _runtime.run(
       projectId: project.id,
@@ -1401,6 +1424,150 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
       final nextPrompt = state.queuedPrompts.first;
       state = state.copyWith(queuedPrompts: state.queuedPrompts.sublist(1));
       await sendPrompt(nextPrompt);
+    }
+  }
+
+  Future<void> _runViaCliAgent({
+    required CliAgentKind agent,
+    required String projectId,
+    required String projectRoot,
+    required String sessionId,
+    required String assistantId,
+    required DateTime assistantCreatedAt,
+    required String prompt,
+  }) async {
+    state = state.copyWith(
+      telemetry: state.telemetry.copyWith(
+        isRunning: true,
+        statusLabel: 'Running ${agent.title}…',
+      ),
+    );
+    addActivityLog(
+      AgentActivityLog(
+        id: _uuid.v4(),
+        timestamp: DateTime.now(),
+        category: agent.id.toUpperCase(),
+        title: 'Running ${agent.title}',
+        detail: prompt,
+      ),
+    );
+
+    try {
+      final engine = await ref
+          .read(cliAgentsProvider.notifier)
+          .ensureBridgeReady(workspaceDir: projectRoot);
+      if (!engine.running) {
+        throw Exception(
+          engine.error ?? 'Local Go IDE Engine is not running on this device. Start it from CLI Agents & OAuth Manager.',
+        );
+      }
+
+      final svc = ref.read(cliAgentsServiceProvider);
+      late final String reply;
+      switch (agent) {
+        case CliAgentKind.claude:
+          reply = await svc.sendClaudePrompt(
+            baseUrl: engine.baseUrl,
+            headerName: engine.headerName,
+            cwd: projectRoot,
+            prompt: prompt,
+            onPartial: (partial) {
+              state = state.copyWith(
+                messages: state.messages
+                    .map(
+                      (m) => m.id == assistantId
+                          ? m.copyWith(content: partial)
+                          : m,
+                    )
+                    .toList(),
+              );
+            },
+          );
+        case CliAgentKind.opencode:
+          await svc.startOpenCode(engine.baseUrl, engine.headerName);
+          reply = await svc.sendOpenCodePrompt(
+            baseUrl: engine.baseUrl,
+            headerName: engine.headerName,
+            prompt: prompt,
+          );
+        case CliAgentKind.codex:
+          await svc.startCodex(engine.baseUrl, engine.headerName);
+          reply = await svc.sendCodexPrompt(
+            baseUrl: engine.baseUrl,
+            headerName: engine.headerName,
+            cwd: projectRoot,
+            prompt: prompt,
+          );
+        case CliAgentKind.agy:
+          final status = await svc.fetchStatus(
+            engine.baseUrl,
+            engine.headerName,
+            CliAgentKind.agy,
+          );
+          if (!status.installed) {
+            throw Exception(
+              'agy CLI is not installed yet. Open CLI Agents & OAuth Manager to install it inside Termux.',
+            );
+          }
+          reply =
+              'AGY Hub status verified (${status.version.isEmpty ? "installed" : status.version}). '
+              'Account: ${status.accountLabel.isEmpty ? "Not signed in — open CLI Agents Manager to log in" : status.accountLabel}.';
+        case CliAgentKind.api:
+          reply = '';
+      }
+
+      final finalMsg = ChatMessage(
+        id: assistantId,
+        sessionId: sessionId,
+        role: MessageRole.assistant,
+        content: reply.trim().isEmpty ? 'Done.' : reply,
+        createdAt: assistantCreatedAt,
+        status: MessageStatus.done,
+      );
+      state = state.copyWith(
+        messages: state.messages
+            .map((m) => m.id == assistantId ? finalMsg : m)
+            .toList(),
+        telemetry: state.telemetry.copyWith(
+          isRunning: false,
+          statusLabel: 'Idle',
+        ),
+        clearPendingApproval: true,
+      );
+      await _db.upsertMessage(finalMsg);
+      await ref.read(workspaceProvider.notifier).refreshFiles();
+    } catch (e) {
+      final errText = e.toString().replaceFirst('Exception: ', '');
+      final errMsg = ChatMessage(
+        id: assistantId,
+        sessionId: sessionId,
+        role: MessageRole.assistant,
+        content: 'CLI Agent (${agent.title}) failed: $errText',
+        createdAt: assistantCreatedAt,
+        status: MessageStatus.incomplete,
+        errorDetail: errText,
+      );
+      addActivityLog(
+        AgentActivityLog(
+          id: _uuid.v4(),
+          timestamp: DateTime.now(),
+          category: agent.id.toUpperCase(),
+          title: '${agent.title} error',
+          detail: errText,
+          isError: true,
+        ),
+      );
+      state = state.copyWith(
+        messages: state.messages
+            .map((m) => m.id == assistantId ? errMsg : m)
+            .toList(),
+        telemetry: state.telemetry.copyWith(
+          isRunning: false,
+          statusLabel: 'Error',
+        ),
+        clearPendingApproval: true,
+      );
+      await _db.upsertMessage(errMsg);
     }
   }
 
@@ -2416,3 +2583,275 @@ final nativeShellProvider =
     NotifierProvider<NativeShellNotifier, List<NativeShellLine>>(
       NativeShellNotifier.new,
     );
+
+// CLI Agents & OAuth Manager State (CLI-First: Claude Code, OpenCode, Codex, AGY + API Engine)
+class CliAgentsState {
+  const CliAgentsState({
+    this.activeAgent = CliAgentKind.claude,
+    this.enabledCliAgents = const {
+      CliAgentKind.claude,
+      CliAgentKind.opencode,
+      CliAgentKind.codex,
+    },
+    this.engineStatus = const LocalEngineStatus(),
+    this.statuses = const {},
+    this.openCodeProviders = const [],
+    this.agyAccounts = const [],
+    this.claudeLogin,
+    this.loading = false,
+  });
+
+  final CliAgentKind activeAgent;
+  final Set<CliAgentKind> enabledCliAgents;
+  final LocalEngineStatus engineStatus;
+  final Map<CliAgentKind, CliAgentStatus> statuses;
+  final List<OpenCodeProviderSummary> openCodeProviders;
+  final List<AgyAccountInfo> agyAccounts;
+  final ClaudeOAuthSession? claudeLogin;
+  final bool loading;
+
+  CliAgentStatus statusFor(CliAgentKind kind) =>
+      statuses[kind] ?? CliAgentStatus(kind: kind);
+
+  CliAgentsState copyWith({
+    CliAgentKind? activeAgent,
+    Set<CliAgentKind>? enabledCliAgents,
+    LocalEngineStatus? engineStatus,
+    Map<CliAgentKind, CliAgentStatus>? statuses,
+    List<OpenCodeProviderSummary>? openCodeProviders,
+    List<AgyAccountInfo>? agyAccounts,
+    ClaudeOAuthSession? claudeLogin,
+    bool clearClaudeLogin = false,
+    bool? loading,
+  }) => CliAgentsState(
+    activeAgent: activeAgent ?? this.activeAgent,
+    enabledCliAgents: enabledCliAgents ?? this.enabledCliAgents,
+    engineStatus: engineStatus ?? this.engineStatus,
+    statuses: statuses ?? this.statuses,
+    openCodeProviders: openCodeProviders ?? this.openCodeProviders,
+    agyAccounts: agyAccounts ?? this.agyAccounts,
+    claudeLogin: clearClaudeLogin ? null : (claudeLogin ?? this.claudeLogin),
+    loading: loading ?? this.loading,
+  );
+}
+
+class CliAgentsNotifier extends Notifier<CliAgentsState> {
+  Timer? _jobTimer;
+
+  @override
+  CliAgentsState build() {
+    ref.onDispose(() {
+      _jobTimer?.cancel();
+      _jobTimer = null;
+    });
+    Future.microtask(_loadInitial);
+    return const CliAgentsState();
+  }
+
+  CliAgentsService get _svc => ref.read(cliAgentsServiceProvider);
+  LocalEngineService get _engine => ref.read(localEngineServiceProvider);
+
+  Future<void> _loadInitial() async {
+    final prefs = await SharedPreferences.getInstance();
+    final activeId =
+        prefs.getString('cp_active_agent') ?? CliAgentKind.claude.id;
+    final enabledIds = prefs.getStringList('cp_enabled_cli_agents');
+    final enabled = enabledIds == null
+        ? const {CliAgentKind.claude, CliAgentKind.opencode, CliAgentKind.codex}
+        : enabledIds
+              .map(CliAgentKind.fromId)
+              .where((k) => k.isCliBacked)
+              .toSet();
+
+    state = state.copyWith(
+      activeAgent: CliAgentKind.fromId(activeId),
+      enabledCliAgents: enabled.isEmpty ? {CliAgentKind.claude} : enabled,
+    );
+    await refreshAll();
+  }
+
+  Future<void> setActiveAgent(CliAgentKind kind) async {
+    state = state.copyWith(activeAgent: kind);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('cp_active_agent', kind.id);
+  }
+
+  Future<void> toggleCliAgentEnabled(CliAgentKind kind, bool enabled) async {
+    if (!kind.isCliBacked) return;
+    final next = Set<CliAgentKind>.from(state.enabledCliAgents);
+    if (enabled) {
+      next.add(kind);
+    } else if (next.length > 1) {
+      next.remove(kind);
+    }
+    state = state.copyWith(enabledCliAgents: next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      'cp_enabled_cli_agents',
+      next.map((k) => k.id).toList(),
+    );
+  }
+
+  Future<LocalEngineStatus> ensureBridgeReady({
+    String? workspaceDir,
+    bool restart = false,
+  }) async {
+    var status = await _engine.getStatus();
+    if (!status.running || restart) {
+      final enabled = state.enabledCliAgents;
+      status = await _engine.startEngine(
+        workspaceDir:
+            workspaceDir ?? ref.read(workspaceProvider).activeProject?.rootPath,
+        enableHub: enabled.contains(CliAgentKind.agy),
+        enableClaude: enabled.contains(CliAgentKind.claude),
+        enableOpencode: enabled.contains(CliAgentKind.opencode),
+        enableCodex: enabled.contains(CliAgentKind.codex),
+        restartIfRunning: restart,
+      );
+      if (status.running) {
+        await _svc.waitForHealth(status.baseUrl);
+      }
+    }
+    state = state.copyWith(engineStatus: status);
+    return status;
+  }
+
+  Future<void> refreshAll() async {
+    state = state.copyWith(loading: true);
+    try {
+      final eng = await _engine.getStatus();
+      state = state.copyWith(engineStatus: eng);
+      if (!eng.running) {
+        state = state.copyWith(loading: false);
+        return;
+      }
+
+      final nextStatuses = <CliAgentKind, CliAgentStatus>{};
+      for (final kind in const [
+        CliAgentKind.claude,
+        CliAgentKind.opencode,
+        CliAgentKind.codex,
+        CliAgentKind.agy,
+      ]) {
+        nextStatuses[kind] = await _svc.fetchStatus(
+          eng.baseUrl,
+          eng.headerName,
+          kind,
+        );
+      }
+
+      var ocProviders = state.openCodeProviders;
+      if (nextStatuses[CliAgentKind.opencode]?.running == true) {
+        ocProviders = await _svc.fetchOpenCodeProviders(
+          eng.baseUrl,
+          eng.headerName,
+        );
+      }
+
+      var agyAccounts = state.agyAccounts;
+      if (nextStatuses[CliAgentKind.agy]?.disabled != true) {
+        agyAccounts = await _svc.fetchAgyAccounts(eng.baseUrl, eng.headerName);
+      }
+
+      state = state.copyWith(
+        statuses: nextStatuses,
+        openCodeProviders: ocProviders,
+        agyAccounts: agyAccounts,
+        loading: false,
+      );
+    } catch (_) {
+      state = state.copyWith(loading: false);
+    }
+  }
+
+  Future<void> installOrUpdateCli(
+    CliAgentKind kind, {
+    bool update = false,
+  }) async {
+    final eng = await ensureBridgeReady();
+    if (!eng.running) return;
+    final job = await _svc.startInstallOrUpdate(
+      eng.baseUrl,
+      eng.headerName,
+      kind,
+      update: update,
+    );
+    final updated = Map<CliAgentKind, CliAgentStatus>.from(state.statuses);
+    updated[kind] = state.statusFor(kind).copyWith(job: job);
+    state = state.copyWith(statuses: updated);
+
+    _jobTimer?.cancel();
+    _jobTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
+      final latest = await _svc.fetchCliJob(eng.baseUrl, eng.headerName, kind);
+      final nextMap = Map<CliAgentKind, CliAgentStatus>.from(state.statuses);
+      nextMap[kind] = state.statusFor(kind).copyWith(job: latest);
+      state = state.copyWith(statuses: nextMap);
+      if (!latest.running) {
+        _jobTimer?.cancel();
+        _jobTimer = null;
+        await refreshAll();
+      }
+    });
+  }
+
+  Future<ClaudeOAuthSession?> startClaudeLogin({
+    String method = 'claudeai',
+  }) async {
+    final eng = await ensureBridgeReady();
+    if (!eng.running) return null;
+    final res = await _svc.startClaudeLogin(
+      eng.baseUrl,
+      eng.headerName,
+      method: method,
+    );
+    if (res.session != null) {
+      state = state.copyWith(claudeLogin: res.session);
+    }
+    return res.session;
+  }
+
+  Future<ClaudeOAuthSession?> submitClaudeCode(String code) async {
+    final session = state.claudeLogin;
+    if (session == null) return null;
+    final eng = state.engineStatus;
+    final res = await _svc.submitClaudeCode(
+      eng.baseUrl,
+      eng.headerName,
+      loginId: session.loginId,
+      code: code,
+    );
+    if (res.session != null) {
+      state = state.copyWith(claudeLogin: res.session);
+    }
+    await refreshAll();
+    return res.session;
+  }
+
+  Future<void> pollClaudeLogin() async {
+    final session = state.claudeLogin;
+    if (session == null || !state.engineStatus.running) return;
+    final latest = await _svc.pollClaudeLogin(
+      state.engineStatus.baseUrl,
+      state.engineStatus.headerName,
+      session.loginId,
+    );
+    if (latest != null) {
+      state = state.copyWith(claudeLogin: latest);
+      if (latest.state == 'success') {
+        await refreshAll();
+      }
+    }
+  }
+
+  Future<void> logoutClaude() async {
+    final eng = state.engineStatus;
+    if (!eng.running) return;
+    await _svc.logoutClaude(eng.baseUrl, eng.headerName);
+    state = state.copyWith(clearClaudeLogin: true);
+    await refreshAll();
+  }
+}
+
+final cliAgentsProvider = NotifierProvider<CliAgentsNotifier, CliAgentsState>(
+  CliAgentsNotifier.new,
+);

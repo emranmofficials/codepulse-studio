@@ -30,6 +30,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var bridgeHeaderName: String? = null
     private var bridgeStartedAtMs: Long? = null
     private var bridgeError: String? = null
+    private var bridgeEnabledAgents: List<String> = emptyList()
     private val bridgeLogs = ArrayDeque<String>(260)
     private val logLock = Any()
 
@@ -89,6 +90,7 @@ class MainActivity : FlutterFragmentActivity() {
             "headerName" to bridgeHeaderName,
             "startedAtMs" to bridgeStartedAtMs,
             "error" to bridgeError,
+            "enabledAgents" to bridgeEnabledAgents,
             "logs" to snapshotLogs(),
         )
     }
@@ -203,8 +205,12 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(currentEngineStatus())
                     }
 
-                    "startEngine" -> {
+                    "startEngine", "restartEngine" -> {
                         try {
+                            if (call.method == "restartEngine" && isProcessAlive(bridgeProcess)) {
+                                stopBridgeProcess()
+                                Thread.sleep(180)
+                            }
                             if (isProcessAlive(bridgeProcess)) {
                                 result.success(currentEngineStatus())
                                 return@setMethodCallHandler
@@ -220,6 +226,19 @@ class MainActivity : FlutterFragmentActivity() {
 
                             val preferredPort = call.argument<Int>("port") ?: 41925
                             val workspaceArg = call.argument<String>("workspaceDir")
+                            val enableHub = call.argument<Boolean>("enableHub") ?: false
+                            val enableClaude = call.argument<Boolean>("enableClaude") ?: true
+                            val enableOpencode = call.argument<Boolean>("enableOpencode") ?: true
+                            val enableCodex = call.argument<Boolean>("enableCodex") ?: true
+
+                            val activeAgents = buildList {
+                                if (enableHub) add("agy")
+                                if (enableClaude) add("claude")
+                                if (enableOpencode) add("opencode")
+                                if (enableCodex) add("codex")
+                            }
+                            bridgeEnabledAgents = activeAgents
+
                             val port = pickPort(preferredPort)
                             val token = generateToken12()
                             val headerName = "x-ag${token}_9qx"
@@ -231,6 +250,11 @@ class MainActivity : FlutterFragmentActivity() {
                                 File(filesDir, "codepulse_workspaces").apply { mkdirs() }
                             }
 
+                            val envInstalled = envEngine?.isInstalled() == true
+                            if (envInstalled) {
+                                envEngine?.ensureClaudeWrapper()
+                            }
+
                             synchronized(logLock) {
                                 bridgeLogs.clear()
                             }
@@ -239,18 +263,24 @@ class MainActivity : FlutterFragmentActivity() {
                             bridgeHeaderName = headerName
                             bridgeStartedAtMs = System.currentTimeMillis()
 
-                            val cmd = listOf(
-                                bin.absolutePath,
-                                "--bind", "127.0.0.1",
-                                "--port", port.toString(),
-                                "--token", token,
-                                "--no-hub",
-                                "--no-claude",
-                                "--no-opencode",
-                                "--no-codex",
-                                "--no-proxy-headers",
-                                "--dir", wsDir.absolutePath,
-                            )
+                            val cmd = buildList {
+                                add(bin.absolutePath)
+                                add("--bind"); add("127.0.0.1")
+                                add("--port"); add(port.toString())
+                                add("--token"); add(token)
+                                if (!enableHub) add("--no-hub")
+                                if (!enableClaude) add("--no-claude")
+                                if (!enableOpencode) add("--no-opencode")
+                                if (!enableCodex) add("--no-codex")
+                                add("--no-proxy-headers")
+                                add("--dir"); add(wsDir.absolutePath)
+                                if (envInstalled) {
+                                    val claudeWrapper = envEngine?.getClaudeWrapperFile()
+                                    if (claudeWrapper != null) {
+                                        add("--claude-bin"); add(claudeWrapper.absolutePath)
+                                    }
+                                }
+                            }
 
                             val pb = ProcessBuilder(cmd).apply {
                                 directory(wsDir)
@@ -261,10 +291,21 @@ class MainActivity : FlutterFragmentActivity() {
                                 environment()["TMPDIR"] = tmpTarget.absolutePath
                                 environment()["WORKSPACE_DIR"] = wsDir.absolutePath
                                 envEngine?.takeIf { it.isInstalled() }?.let { env ->
-                                    environment()["PREFIX"] = env.getPrefixDir().absolutePath
+                                    val prefix = env.getPrefixDir().absolutePath
+                                    val etc = env.getEtcDir()
+                                    environment()["PREFIX"] = prefix
                                     environment()["LD_LIBRARY_PATH"] = env.getLibDir().absolutePath
+                                    environment()["TERMUX_VERSION"] = "0.118.0"
+                                    environment()["TERMUX_MAIN_PACKAGE_NAME"] = applicationContext.packageName
                                     environment()["PATH"] =
                                         "${env.getHomeDir().absolutePath}/.local/bin:${env.getBinDir().absolutePath}:${env.getBinDir().absolutePath}/applets:/system/bin:/system/xbin"
+                                    val aptConf = File(etc, "apt/apt.conf.d/99-codepulse.conf")
+                                    if (aptConf.exists()) environment()["APT_CONFIG"] = aptConf.absolutePath
+                                    val certPem = File(etc, "tls/cert.pem")
+                                    if (certPem.exists()) {
+                                        environment()["SSL_CERT_FILE"] = certPem.absolutePath
+                                        environment()["CURL_CA_BUNDLE"] = certPem.absolutePath
+                                    }
                                 }
                             }
 

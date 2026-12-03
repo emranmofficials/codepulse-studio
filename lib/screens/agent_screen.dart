@@ -13,6 +13,7 @@ import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
 import '../providers/app_providers.dart';
+import '../services/cli_agents_service.dart';
 import '../services/prompt_expander.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/codepulse_logo.dart';
@@ -233,19 +234,22 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
     final text = _promptCtrl.text.trim();
     if (text.isEmpty && _pendingAttachments.isEmpty) return;
 
-    final provider = ref.read(providersProvider).activeProvider;
-    if (provider.authType.name != 'none' && !provider.hasKey) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Configure an API key for ${provider.name} first.'),
-          action: SnackBarAction(
-            label: 'Providers',
-            onPressed: () => context.go(AppRoutes.providers),
+    final activeAgent = ref.read(cliAgentsProvider).activeAgent;
+    if (activeAgent == CliAgentKind.api) {
+      final provider = ref.read(providersProvider).activeProvider;
+      if (provider.authType.name != 'none' && !provider.hasKey) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Configure an API key for ${provider.name} first.'),
+            action: SnackBarAction(
+              label: 'Providers',
+              onPressed: () => context.go(AppRoutes.providers),
+            ),
           ),
-        ),
-      );
-      return;
+        );
+        return;
+      }
     }
 
     final attachments = List<Attachment>.from(_pendingAttachments);
@@ -267,6 +271,9 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
     );
     final activeProvider = ref.watch(
       providersProvider.select((p) => p.activeProvider),
+    );
+    final activeAgent = ref.watch(
+      cliAgentsProvider.select((c) => c.activeAgent),
     );
     final messages = ref.watch(agentSessionProvider.select((s) => s.messages));
     final todos = ref.watch(agentSessionProvider.select((s) => s.todos));
@@ -298,7 +305,9 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
         titleSpacing: isWide ? 16 : 0,
         title: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: () => context.go(AppRoutes.providers),
+          onTap: () => activeAgent == CliAgentKind.api
+              ? context.go(AppRoutes.providers)
+              : context.push(AppRoutes.cliAgents),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
             child: Column(
@@ -337,9 +346,11 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                   ],
                 ),
                 Text(
-                  activeProvider.selectedModel.isNotEmpty
-                      ? activeProvider.selectedModel
-                      : activeProvider.name,
+                  activeAgent == CliAgentKind.api
+                      ? (activeProvider.selectedModel.isNotEmpty
+                            ? activeProvider.selectedModel
+                            : activeProvider.name)
+                      : '${activeAgent.title} · Tap to configure',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: pulse.monoStyle(context, color: scheme.primary),
@@ -714,6 +725,60 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                                 Icons.keyboard_arrow_down,
                                 size: 16,
                                 color: scheme.onPrimaryContainer,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      PopupMenuButton<CliAgentKind>(
+                        initialValue: activeAgent,
+                        onSelected: (k) => ref
+                            .read(cliAgentsProvider.notifier)
+                            .setActiveAgent(k),
+                        itemBuilder: (ctx) => [
+                          for (final k in CliAgentKind.values)
+                            PopupMenuItem(
+                              value: k,
+                              child: Row(
+                                children: [
+                                  Expanded(child: Text(k.title)),
+                                  if (k == activeAgent)
+                                    Icon(
+                                      Icons.check_rounded,
+                                      size: 16,
+                                      color: scheme.primary,
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: pulse.borderSubtle),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                activeAgent.isCliBacked
+                                    ? Icons.terminal_rounded
+                                    : Icons.cloud_outlined,
+                                size: 14,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                activeAgent.id.toUpperCase(),
+                                style: textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSurface,
+                                ),
                               ),
                             ],
                           ),

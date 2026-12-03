@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../screens/agent_screen.dart';
 import '../../screens/bridge_screen.dart';
 import '../../screens/browser_screen.dart';
+import '../../screens/cli_agents_screen.dart';
 import '../../screens/code_editor_screen.dart';
 import '../../screens/diff_viewer_screen.dart';
 import '../../screens/files_screen.dart';
@@ -45,6 +46,7 @@ class AppRoutes {
   static const github = '/github';
   static const skills = '/skills';
   static const linuxEnv = '/linux-env';
+  static const cliAgents = '/cli-agents';
   static const onboarding = '/onboarding';
 }
 
@@ -192,6 +194,12 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.linuxEnv,
       builder: (context, state) => const LinuxEnvScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.cliAgents,
+      builder: (context, state) =>
+          CliAgentsScreen(initialTab: (state.extra as int?) ?? 0),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
