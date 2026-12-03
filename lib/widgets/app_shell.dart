@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
-import '../models/project_models.dart';
 import '../providers/app_providers.dart';
 import 'codepulse_logo.dart';
 

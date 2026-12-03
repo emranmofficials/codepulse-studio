@@ -1,4 +1,4 @@
-import 'agent_models.dart';
+import '../models/agent_models.dart';
 
 class SlashCommandDef {
   const SlashCommandDef({

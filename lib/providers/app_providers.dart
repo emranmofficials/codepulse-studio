@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -791,8 +790,14 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
 
     for (var i = 0; i < decoded.rawMessages.length; i++) {
       final rm = decoded.rawMessages[i];
-      final role = MessageRole.fromId(rm['role'] as String?);
-      final status = MessageStatus.fromId(rm['status'] as String?);
+      final role = MessageRole.values.firstWhere(
+        (r) => r.name == (rm['role'] as String?),
+        orElse: () => MessageRole.user,
+      );
+      final status = MessageStatus.values.firstWhere(
+        (s) => s.name == (rm['status'] as String?),
+        orElse: () => MessageStatus.done,
+      );
       final createdAtMs = (rm['created_at'] as num?)?.toInt() ??
           now.millisecondsSinceEpoch + i;
       await _db.upsertMessage(

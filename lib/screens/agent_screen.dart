@@ -10,7 +10,6 @@ import 'package:uuid/uuid.dart';
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
-import '../models/feature_models.dart';
 import '../providers/app_providers.dart';
 import '../services/prompt_expander.dart';
 import '../widgets/app_shell.dart';
