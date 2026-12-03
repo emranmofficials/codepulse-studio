@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
@@ -41,12 +42,13 @@ class InstalledAppVersion {
 /// GitHub Releases APK assets, streaming download, and Android FileProvider installer.
 class AppUpdateService {
   AppUpdateService({http.Client? httpClient})
-      : _http = httpClient ?? http.Client();
+    : _http = httpClient ?? http.Client();
 
   final http.Client _http;
 
   static const _channel = MethodChannel('com.codepulse.studio/updater');
-  static const defaultRepoUrl = 'https://github.com/emranmofficials/codepulse-studio';
+  static const defaultRepoUrl =
+      'https://github.com/emranmofficials/codepulse-studio';
   static const defaultVersionJsonUrl =
       'https://raw.githubusercontent.com/emranmofficials/codepulse-studio/main/version.json';
 
@@ -55,7 +57,9 @@ class AppUpdateService {
 
   Future<InstalledAppVersion> getInstalledVersion() async {
     try {
-      final map = await _channel.invokeMapMethod<String, dynamic>('getAppVersion');
+      final map = await _channel.invokeMapMethod<String, dynamic>(
+        'getAppVersion',
+      );
       if (map != null) {
         return InstalledAppVersion(
           versionCode: (map['versionCode'] as num?)?.toInt() ?? 1,
@@ -174,7 +178,10 @@ class AppUpdateService {
     if (info == null) return null;
 
     if (verifyPublished) {
-      final published = await _isPublished(info.downloadUrl, installed.versionName);
+      final published = await _isPublished(
+        info.downloadUrl,
+        installed.versionName,
+      );
       if (!published) return null;
     }
 
@@ -199,7 +206,7 @@ class AppUpdateService {
   Future<File> downloadApk({
     required String downloadUrl,
     required void Function(double progress, int downloadedBytes, int totalBytes)
-        onProgress,
+    onProgress,
   }) async {
     final req = http.Request('GET', Uri.parse(downloadUrl));
     req.headers['User-Agent'] = 'CodePulse-Updater/1.0';
@@ -243,17 +250,17 @@ class AppUpdateService {
   /// Launches Android's native PackageInstaller via FileProvider.
   /// Returns `'launched'` or `'needs_permission'` (opened Unknown Sources settings).
   Future<String> installApk(String apkPath) async {
-    final status = await _channel.invokeMethod<String>(
-      'installApk',
-      {'path': apkPath},
-    );
+    final status = await _channel.invokeMethod<String>('installApk', {
+      'path': apkPath,
+    });
     return status ?? 'launched';
   }
 
+  Future<void> openExternalUrl(String url) async {
+    await _channel.invokeMethod<bool>('openUrl', {'url': url});
+  }
+
   Future<void> openGitHubReleases() async {
-    await _channel.invokeMethod<bool>(
-      'openUrl',
-      {'url': '$defaultRepoUrl/releases'},
-    );
+    await openExternalUrl('$defaultRepoUrl/releases');
   }
 }
