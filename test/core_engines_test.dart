@@ -6,6 +6,7 @@ import 'package:codepulse_studio/services/agent_runtime.dart';
 import 'package:codepulse_studio/services/app_update_service.dart';
 import 'package:codepulse_studio/services/bridge_client.dart';
 import 'package:codepulse_studio/services/browser_helper.dart';
+import 'package:codepulse_studio/services/github_service.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
 import 'package:codepulse_studio/services/local_engine_service.dart';
 import 'package:codepulse_studio/services/mini_app_manager.dart';
@@ -400,6 +401,41 @@ void main() {
           BrowserHelper.isGoogleSignInUrl('https://github.com/emranmofficials'),
           isFalse,
         );
+      },
+    );
+  });
+
+  group('GitHubService & Workspace Diff', () {
+    test(
+      'parses owner/repo formats and detects added/modified/deleted files',
+      () {
+        expect(
+          GitHubService.parseOwnerRepo(
+            'https://github.com/emranmofficials/codepulse-studio.git',
+          ),
+          'emranmofficials/codepulse-studio',
+        );
+        expect(
+          GitHubService.parseOwnerRepo('emranmofficials/codepulse-studio'),
+          'emranmofficials/codepulse-studio',
+        );
+        expect(GitHubService.parseOwnerRepo('invalid'), isNull);
+
+        final changes = GitHubService.computeChangesAgainstSnapshot(
+          currentFiles: {
+            'index.html': '<h1>New</h1>',
+            'app.js': 'console.log(1);',
+            '.codepulse/memory.md': 'ignored',
+          },
+          baselineFiles: {'index.html': '<h1>Old</h1>', 'old.css': 'body {}'},
+        );
+        expect(changes.length, 3);
+        expect(changes[0].relativePath, 'app.js');
+        expect(changes[0].kind, FileChangeKind.added);
+        expect(changes[1].relativePath, 'index.html');
+        expect(changes[1].kind, FileChangeKind.modified);
+        expect(changes[2].relativePath, 'old.css');
+        expect(changes[2].kind, FileChangeKind.deleted);
       },
     );
   });

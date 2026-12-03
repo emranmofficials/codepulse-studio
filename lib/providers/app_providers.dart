@@ -18,6 +18,7 @@ import '../services/agent_runtime.dart';
 import '../services/app_update_service.dart';
 import '../services/bridge_client.dart';
 import '../services/context_builder.dart';
+import '../services/github_service.dart';
 import '../services/llm_client.dart';
 import '../services/local_engine_service.dart';
 import '../services/mcp_client.dart';
@@ -64,6 +65,9 @@ final mcpClientProvider = Provider<McpClient>(
 );
 final bridgeClientProvider = Provider<BridgeClient>(
   (ref) => BridgeClient(inspector: ref.watch(networkInspectorProvider)),
+);
+final githubServiceProvider = Provider<GitHubService>(
+  (ref) => GitHubService(inspector: ref.watch(networkInspectorProvider)),
 );
 final localEngineServiceProvider = Provider<LocalEngineService>(
   (ref) => LocalEngineService(),
@@ -478,6 +482,7 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     required ProjectTemplate template,
     String description = '',
     List<int>? zipBytes,
+    bool stripZipTopDir = false,
   }) async {
     final id = _uuid.v4();
     final rootDir = await _fs.getWorkspacesRoot();
@@ -495,7 +500,11 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     );
 
     if (template == ProjectTemplate.zipImport && zipBytes != null) {
-      await _fs.importZipBytes(projectRoot: projRoot, zipBytes: zipBytes);
+      await _fs.importZipBytes(
+        projectRoot: projRoot,
+        zipBytes: zipBytes,
+        stripSingleTopDir: stripZipTopDir,
+      );
     } else {
       await _fs.scaffoldTemplate(
         projectId: id,
@@ -513,12 +522,14 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     required ProjectTemplate template,
     String description = '',
     List<int>? zipBytes,
+    bool stripZipTopDir = false,
   }) async {
     final proj = await _createProjectInternal(
       name: name,
       template: template,
       description: description,
       zipBytes: zipBytes,
+      stripZipTopDir: stripZipTopDir,
     );
     final session = AgentSession(
       id: _uuid.v4(),
@@ -1907,3 +1918,238 @@ final localEngineProvider =
     NotifierProvider<LocalEngineNotifier, LocalEngineUiState>(
       LocalEngineNotifier.new,
     );
+
+// GitHub & Source Control State
+class GitHubState {
+  const GitHubState({
+    this.hasToken = false,
+    this.loading = false,
+    this.account,
+    this.repos = const [],
+    this.searchResults = const [],
+    this.localChanges = const [],
+    this.baselineLabel,
+    this.error,
+  });
+
+  final bool hasToken;
+  final bool loading;
+  final GitHubAccount? account;
+  final List<GitHubRepo> repos;
+  final List<GitHubRepo> searchResults;
+  final List<WorkspaceFileChange> localChanges;
+  final String? baselineLabel;
+  final String? error;
+
+  GitHubState copyWith({
+    bool? hasToken,
+    bool? loading,
+    GitHubAccount? account,
+    bool clearAccount = false,
+    List<GitHubRepo>? repos,
+    List<GitHubRepo>? searchResults,
+    List<WorkspaceFileChange>? localChanges,
+    String? baselineLabel,
+    String? error,
+    bool clearError = false,
+  }) => GitHubState(
+    hasToken: hasToken ?? this.hasToken,
+    loading: loading ?? this.loading,
+    account: clearAccount ? null : (account ?? this.account),
+    repos: repos ?? this.repos,
+    searchResults: searchResults ?? this.searchResults,
+    localChanges: localChanges ?? this.localChanges,
+    baselineLabel: baselineLabel ?? this.baselineLabel,
+    error: clearError ? null : (error ?? this.error),
+  );
+}
+
+class GitHubNotifier extends Notifier<GitHubState> {
+  @override
+  GitHubState build() {
+    Future.microtask(initialize);
+    return const GitHubState();
+  }
+
+  CredentialVault get _vault => ref.read(credentialVaultProvider);
+  GitHubService get _gh => ref.read(githubServiceProvider);
+  SandboxedFileSystem get _fs => ref.read(sandboxedFsProvider);
+  DatabaseService get _db => ref.read(databaseServiceProvider);
+
+  Future<void> initialize() async {
+    final has = await _vault.hasGithubToken();
+    state = state.copyWith(hasToken: has);
+    await refreshLocalChanges();
+    if (has) {
+      await refreshAccountAndRepos();
+    }
+  }
+
+  Future<void> saveTokenAndConnect(String token) async {
+    await _vault.saveGithubToken(token);
+    final has = await _vault.hasGithubToken();
+    state = state.copyWith(hasToken: has, clearError: true);
+    if (has) {
+      await refreshAccountAndRepos();
+    } else {
+      state = state.copyWith(clearAccount: true, repos: const []);
+    }
+  }
+
+  Future<void> signOut() async {
+    await _vault.deleteGithubToken();
+    state = state.copyWith(
+      hasToken: false,
+      clearAccount: true,
+      repos: const [],
+      clearError: true,
+    );
+  }
+
+  Future<void> refreshAccountAndRepos() async {
+    final token = await _vault.getGithubToken();
+    if (token == null || token.trim().isEmpty) return;
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final account = await _gh.fetchAccount(token);
+      final repos = await _gh.listRepos(token);
+      state = state.copyWith(loading: false, account: account, repos: repos);
+    } catch (e) {
+      state = state.copyWith(loading: false, error: e.toString());
+    }
+  }
+
+  Future<void> searchPublic(String query) async {
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final token = await _vault.getGithubToken();
+      final results = await _gh.searchRepositories(query, token: token);
+      state = state.copyWith(loading: false, searchResults: results);
+    } catch (e) {
+      state = state.copyWith(loading: false, error: e.toString());
+    }
+  }
+
+  Future<String> cloneRepository({
+    required String repoInput,
+    String branch = '',
+  }) async {
+    final fullName = GitHubService.parseOwnerRepo(repoInput);
+    if (fullName == null) {
+      throw Exception('Enter a valid owner/repo or GitHub URL.');
+    }
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final token = await _vault.getGithubToken();
+      final zipBytes = await _gh.downloadRepoZipball(
+        fullName: fullName,
+        branch: branch,
+        token: token,
+      );
+      final repoName = fullName.split('/').last;
+      await ref
+          .read(workspaceProvider.notifier)
+          .createProject(
+            name: repoName,
+            template: ProjectTemplate.zipImport,
+            description: 'Cloned from github.com/$fullName',
+            zipBytes: zipBytes,
+            stripZipTopDir: true,
+          );
+      await refreshLocalChanges();
+      state = state.copyWith(loading: false);
+      return fullName;
+    } catch (e) {
+      state = state.copyWith(loading: false, error: e.toString());
+      rethrow;
+    }
+  }
+
+  Future<GitHubRepo> createRepo({
+    required String name,
+    String description = '',
+    bool isPrivate = true,
+  }) async {
+    final token = await _vault.getGithubToken();
+    if (token == null || token.trim().isEmpty) {
+      throw Exception('Sign in with a GitHub PAT first.');
+    }
+    final created = await _gh.createRepository(
+      token: token,
+      name: name,
+      description: description,
+      isPrivate: isPrivate,
+    );
+    await refreshAccountAndRepos();
+    return created;
+  }
+
+  Future<({int pushed, List<String> errors})> pushActiveWorkspace({
+    required String fullName,
+    required String branch,
+    required String commitMessage,
+  }) async {
+    final token = await _vault.getGithubToken();
+    if (token == null || token.trim().isEmpty) {
+      throw Exception('Sign in with a GitHub PAT first.');
+    }
+    final proj = ref.read(workspaceProvider).activeProject;
+    if (proj == null) throw Exception('No active project');
+
+    final files = await _fs.listAllFiles(proj.rootPath);
+    final payloadMap = <String, String>{};
+    for (final rel in files) {
+      if (rel.startsWith('.codepulse/')) continue;
+      try {
+        payloadMap[rel] = await _fs.readFile(proj.rootPath, rel);
+      } catch (_) {}
+    }
+
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final res = await _gh.pushWorkspaceFiles(
+        token: token,
+        fullName: fullName,
+        branch: branch,
+        commitMessage: commitMessage,
+        files: payloadMap,
+      );
+      state = state.copyWith(loading: false);
+      return res;
+    } catch (e) {
+      state = state.copyWith(loading: false, error: e.toString());
+      rethrow;
+    }
+  }
+
+  Future<void> refreshLocalChanges() async {
+    final proj = ref.read(workspaceProvider).activeProject;
+    if (proj == null) {
+      state = state.copyWith(localChanges: const [], baselineLabel: null);
+      return;
+    }
+    final files = await _fs.listAllFiles(proj.rootPath);
+    final currentMap = <String, String>{};
+    for (final rel in files) {
+      if (rel.startsWith('.codepulse/')) continue;
+      try {
+        currentMap[rel] = await _fs.readFile(proj.rootPath, rel);
+      } catch (_) {}
+    }
+    final snaps = await _db.loadSnapshots(proj.id);
+    final latest = snaps.isEmpty ? null : snaps.first;
+    final baseline = latest?.filesContent ?? const <String, String>{};
+    final changes = GitHubService.computeChangesAgainstSnapshot(
+      currentFiles: currentMap,
+      baselineFiles: baseline,
+    );
+    state = state.copyWith(
+      localChanges: changes,
+      baselineLabel: latest?.label ?? 'Initial Empty Baseline',
+    );
+  }
+}
+
+final githubProvider = NotifierProvider<GitHubNotifier, GitHubState>(
+  GitHubNotifier.new,
+);

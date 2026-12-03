@@ -7,6 +7,7 @@ import '../../screens/browser_screen.dart';
 import '../../screens/code_editor_screen.dart';
 import '../../screens/diff_viewer_screen.dart';
 import '../../screens/files_screen.dart';
+import '../../screens/github_screen.dart';
 import '../../screens/home_screen.dart';
 import '../../screens/memory_checkpoints_screen.dart';
 import '../../screens/mini_apps_screen.dart';
@@ -38,6 +39,7 @@ class AppRoutes {
   static const networkInspector = '/network-inspector';
   static const miniApps = '/mini-apps';
   static const browser = '/browser';
+  static const github = '/github';
 }
 
 class DiffViewerArgs {
@@ -169,6 +171,11 @@ final GoRouter appRouter = GoRouter(
       path: AppRoutes.browser,
       builder: (context, state) =>
           BrowserScreen(initialUrl: state.extra as String?),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.github,
+      builder: (context, state) => const GitHubScreen(),
     ),
   ],
 );

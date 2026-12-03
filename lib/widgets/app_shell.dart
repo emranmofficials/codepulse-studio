@@ -721,6 +721,15 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                   },
                 ),
                 _SidebarNavTile(
+                  icon: Icons.account_tree_outlined,
+                  label: 'GitHub & Source Control',
+                  selected: false,
+                  onTap: () {
+                    _closeIfDrawer(context);
+                    context.push(AppRoutes.github);
+                  },
+                ),
+                _SidebarNavTile(
                   icon: Icons.checklist_rtl_rounded,
                   label: 'Notes & To-Do',
                   selected: false,

@@ -1,8 +1,10 @@
 import 'dart:io';
+
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../models/project_models.dart';
 import 'database_service.dart';
 
@@ -53,7 +55,9 @@ class SandboxedFileSystem {
   String toRelativePath(String projectRoot, String absolutePath) {
     final canonicalRoot = p.canonicalize(projectRoot);
     final canonicalTarget = p.canonicalize(absolutePath);
-    return p.relative(canonicalTarget, from: canonicalRoot).replaceAll('\\', '/');
+    return p
+        .relative(canonicalTarget, from: canonicalRoot)
+        .replaceAll('\\', '/');
   }
 
   Future<List<ProjectFileEntry>> listDirectory(
@@ -205,8 +209,9 @@ class SandboxedFileSystem {
   }) async {
     final sourceAbs = resolveSafePath(ref.sourceRootPath, ref.relativePath);
     final baseName = p.basename(sourceAbs);
-    final destRel =
-        targetDir.isEmpty ? baseName : p.posix.join(targetDir, baseName);
+    final destRel = targetDir.isEmpty
+        ? baseName
+        : p.posix.join(targetDir, baseName);
     final destAbs = resolveSafePath(targetProjectRoot, destRel);
 
     if (ref.isDirectory) {
@@ -234,11 +239,36 @@ class SandboxedFileSystem {
   Future<void> importZipBytes({
     required String projectRoot,
     required List<int> zipBytes,
+    bool stripSingleTopDir = false,
   }) async {
     final archive = ZipDecoder().decodeBytes(zipBytes);
+    String? singleTopPrefix;
+    if (stripSingleTopDir) {
+      final roots = <String>{};
+      for (final file in archive) {
+        if (!file.isFile) continue;
+        final normalized = file.name.replaceAll('\\', '/');
+        final slash = normalized.indexOf('/');
+        if (slash > 0) {
+          roots.add(normalized.substring(0, slash + 1));
+        } else {
+          roots.clear();
+          break;
+        }
+      }
+      if (roots.length == 1) {
+        singleTopPrefix = roots.first;
+      }
+    }
+
     for (final file in archive) {
       if (!file.isFile) continue;
-      final safeAbs = resolveSafePath(projectRoot, file.name);
+      var relName = file.name.replaceAll('\\', '/');
+      if (singleTopPrefix != null && relName.startsWith(singleTopPrefix)) {
+        relName = relName.substring(singleTopPrefix.length);
+      }
+      if (relName.isEmpty) continue;
+      final safeAbs = resolveSafePath(projectRoot, relName);
       final outFile = File(safeAbs);
       await outFile.parent.create(recursive: true);
       await outFile.writeAsBytes(file.content as List<int>, flush: true);
@@ -342,7 +372,8 @@ class SandboxedFileSystem {
     );
   }
 
-  String _blankHtml(String name) => '''<!DOCTYPE html>
+  String _blankHtml(String name) =>
+      '''<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -419,7 +450,8 @@ document.getElementById('pulseBtn')?.addEventListener('click', () => {
 });
 ''';
 
-  String _landingHtml(String name) => '''<!DOCTYPE html>
+  String _landingHtml(String name) =>
+      '''<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -488,13 +520,15 @@ document.getElementById('pulseBtn')?.addEventListener('click', () => {
 }
 ''';
 
-  String _landingJs() => '''document.getElementById('ctaBtn')?.addEventListener('click', () => {
+  String _landingJs() =>
+      '''document.getElementById('ctaBtn')?.addEventListener('click', () => {
   console.log('CTA clicked');
   alert('Welcome to CodePulse Landing!');
 });
 ''';
 
-  String _dashboardHtml(String name) => '''<!DOCTYPE html>
+  String _dashboardHtml(String name) =>
+      '''<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />

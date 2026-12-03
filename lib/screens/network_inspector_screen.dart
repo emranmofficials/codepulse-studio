@@ -169,7 +169,14 @@ class _NetworkInspectorScreenState
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
               children: [
-                for (final tag in const ['ALL', 'ENGINE', 'LLM', 'MCP', 'ERR'])
+                for (final tag in const [
+                  'ALL',
+                  'ENGINE',
+                  'GITHUB',
+                  'LLM',
+                  'MCP',
+                  'ERR',
+                ])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
