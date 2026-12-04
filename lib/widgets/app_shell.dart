@@ -7,7 +7,9 @@ import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
 import '../providers/app_providers.dart';
+import '../services/cli_agents_service.dart';
 import 'codepulse_logo.dart';
+import 'developer_tools_sheet.dart';
 
 final GlobalKey<ScaffoldState> appShellScaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -374,6 +376,14 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
     final activeProvider = ref.watch(
       providersProvider.select((p) => p.activeProvider),
     );
+    final cliFooter = ref.watch(
+      cliAgentsProvider.select(
+        (c) => (activeAgent: c.activeAgent, status: c.statusFor(c.activeAgent)),
+      ),
+    );
+    final envInstalled = ref.watch(
+      linuxEnvProvider.select((e) => e.status.installed),
+    );
     final themeMode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
     final groupByWorkspace = ref.watch(
       appSettingsProvider.select((s) => s.groupByWorkspace),
@@ -669,15 +679,15 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
 
           const Divider(height: 1),
 
-          // Workspace Tools Section (Scrollable compact navigation)
-          SizedBox(
-            height: 224,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          // Clean 4-item navigation section keeping chat history spacious
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 _SidebarNavTile(
                   icon: Icons.folder_copy_outlined,
-                  label: 'Files & Code Editor',
+                  label: 'Workspace Files',
                   selected: widget.navigationShell.currentIndex == 2,
                   onTap: () {
                     _closeIfDrawer(context);
@@ -685,134 +695,29 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                   },
                 ),
                 _SidebarNavTile(
-                  icon: Icons.play_circle_outline_rounded,
-                  label: 'Live WebView Preview',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.preview);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.terminal_rounded,
-                  label: 'Shell & Activity Console',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.terminal);
-                  },
-                ),
-                _SidebarNavTile(
                   icon: Icons.smart_toy_outlined,
-                  label: 'CLI Agents & OAuth',
+                  label: 'Agents & Runtime',
                   selected: false,
                   onTap: () {
                     _closeIfDrawer(context);
-                    context.push(AppRoutes.cliAgents);
+                    context.push(
+                      AppRoutes.cliAgents,
+                      extra: cliFooter.activeAgent.index.clamp(0, 3),
+                    );
                   },
                 ),
                 _SidebarNavTile(
-                  icon: Icons.layers_outlined,
-                  label: 'Linux / Termux Env',
+                  icon: Icons.widgets_outlined,
+                  label: 'Developer Tools Hub',
                   selected: false,
                   onTap: () {
                     _closeIfDrawer(context);
-                    context.push(AppRoutes.linuxEnv);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.apps_rounded,
-                  label: 'Mini-Apps Studio',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.miniApps);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.public_rounded,
-                  label: 'Developer Browser',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.browser);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.account_tree_outlined,
-                  label: 'GitHub & Source Control',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.github);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.auto_fix_high_outlined,
-                  label: 'Agent Skills (SKILL.md)',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.skills);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.checklist_rtl_rounded,
-                  label: 'Notes & To-Do',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.notes);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.psychology_outlined,
-                  label: 'Memory & Checkpoints',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.memory);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.color_lens_outlined,
-                  label: 'Theme Studio (Custom)',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.themeStudio);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.memory_rounded,
-                  label: 'Go IDE Engine & SSH',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.bridge);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.network_check_rounded,
-                  label: 'API Network Inspector',
-                  selected: false,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    context.push(AppRoutes.networkInspector);
-                  },
-                ),
-                _SidebarNavTile(
-                  icon: Icons.hub_outlined,
-                  label: 'AI Providers & MCP',
-                  selected: widget.navigationShell.currentIndex == 3,
-                  onTap: () {
-                    _closeIfDrawer(context);
-                    widget.navigationShell.goBranch(3);
+                    DeveloperToolsSheet.show(context);
                   },
                 ),
                 _SidebarNavTile(
                   icon: Icons.settings_outlined,
-                  label: 'Themes & Settings',
+                  label: 'Settings',
                   selected: widget.navigationShell.currentIndex == 4,
                   onTap: () {
                     _closeIfDrawer(context);
@@ -823,11 +728,18 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
             ),
           ),
 
-          // Active Model & Keystore Footer
+          // Active Engine & Auth Footer
           InkWell(
             onTap: () {
               _closeIfDrawer(context);
-              widget.navigationShell.goBranch(3);
+              if (cliFooter.activeAgent == CliAgentKind.api) {
+                widget.navigationShell.goBranch(3);
+              } else {
+                context.push(
+                  AppRoutes.cliAgents,
+                  extra: cliFooter.activeAgent.index.clamp(0, 3),
+                );
+              }
             },
             child: Container(
               margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
@@ -840,11 +752,22 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
               child: Row(
                 children: [
                   Icon(
-                    activeProvider.hasKey
-                        ? Icons.verified_user_outlined
-                        : Icons.key_outlined,
+                    cliFooter.activeAgent == CliAgentKind.api
+                        ? (activeProvider.hasKey
+                              ? Icons.verified_user_outlined
+                              : Icons.key_outlined)
+                        : (!envInstalled || !cliFooter.status.installed
+                              ? Icons.download_for_offline_outlined
+                              : (cliFooter.status.loggedIn
+                                    ? Icons.verified_user_outlined
+                                    : Icons.login_rounded)),
                     size: 18,
-                    color: activeProvider.hasKey
+                    color:
+                        (cliFooter.activeAgent == CliAgentKind.api
+                            ? activeProvider.hasKey
+                            : (envInstalled &&
+                                  cliFooter.status.installed &&
+                                  cliFooter.status.loggedIn))
                         ? pulse.emeraldSuccess
                         : pulse.amberWarning,
                   ),
@@ -854,15 +777,32 @@ class _AntiGemSidebarState extends ConsumerState<_AntiGemSidebar> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          activeProvider.name,
+                          cliFooter.activeAgent == CliAgentKind.api
+                              ? activeProvider.name
+                              : cliFooter.activeAgent.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.labelMedium,
                         ),
                         Text(
-                          activeProvider.selectedModel.isEmpty
-                              ? 'Tap to configure'
-                              : activeProvider.selectedModel,
+                          cliFooter.activeAgent == CliAgentKind.api
+                              ? (activeProvider.selectedModel.isEmpty
+                                    ? 'Tap to configure'
+                                    : activeProvider.selectedModel)
+                              : (!envInstalled
+                                    ? 'Bootstrap Rootfs required'
+                                    : (!cliFooter.status.installed
+                                          ? 'Tap to install CLI'
+                                          : (cliFooter.status.loggedIn
+                                                ? (cliFooter
+                                                          .status
+                                                          .accountLabel
+                                                          .isEmpty
+                                                      ? 'Ready'
+                                                      : cliFooter
+                                                            .status
+                                                            .accountLabel)
+                                                : 'Tap to sign in'))),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: pulse.monoStyle(

@@ -17,6 +17,7 @@ import '../services/cli_agents_service.dart';
 import '../services/prompt_expander.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/codepulse_logo.dart';
+import '../widgets/developer_tools_sheet.dart';
 import '../widgets/inline_file_card.dart';
 import '../widgets/plan_tracker_card.dart';
 import '../widgets/task_details_panel.dart';
@@ -418,21 +419,6 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Live Preview',
-            onPressed: () => context.push(AppRoutes.preview),
-            icon: const Icon(Icons.play_arrow_rounded),
-          ),
-          IconButton(
-            tooltip: 'Files',
-            onPressed: () => context.go(AppRoutes.files),
-            icon: const Icon(Icons.folder_outlined),
-          ),
-          IconButton(
-            tooltip: 'Shell & Activity',
-            onPressed: () => context.push(AppRoutes.terminal),
-            icon: const Icon(Icons.terminal_rounded),
-          ),
-          IconButton(
             tooltip: 'New Chat',
             onPressed: activeProject == null
                 ? null
@@ -440,6 +426,11 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                       .read(workspaceProvider.notifier)
                       .createSession(activeProject.id),
             icon: const Icon(Icons.edit_square, size: 20),
+          ),
+          IconButton(
+            tooltip: 'Developer Tools',
+            onPressed: () => DeveloperToolsSheet.show(context),
+            icon: const Icon(Icons.widgets_outlined),
           ),
           PopupMenuButton<String>(
             tooltip: 'Chat Actions',

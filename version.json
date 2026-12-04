@@ -1,16 +1,16 @@
 {
-  "version_code": 16,
-  "version_name": "2.5.0",
+  "version_code": 17,
+  "version_name": "2.6.0",
   "min_supported_version_code": 1,
   "changelog": [
-    "Unified Setup & Chat UX: Auto-warms Go IDE Bridge when Termux rootfs is ready, adds live readiness badges in Chat header/composer pill/welcome, 1-tap Install & Sign-In cards directly in Chat, and live streaming phase labels",
-    "Full CLI Event Streaming in Chat: Live Thinking accordions, tool activity logs, TodoWrite plan tracker sync, workspace diff File Cards, and true CLI session Stop/Kill for Claude, OpenCode, and Codex",
-    "Guided Bootstrap & Startup Gate + Auto-OAuth WebView: Intercepts localhost & Claude code#state callbacks automatically"
+    "Decluttered Workspace Navigation: Clean 4-item Sidebar Drawer giving Chat History full breathing room, plus an intelligent Active Engine & Account footer",
+    "Unified Developer Tools Hub: Live Preview, Terminal, Browser, GitHub, Skills, Memory, Mini-Apps, and Network Inspector organized into a single quick-access sheet",
+    "Minimal Chat Top Bar & Categorized Settings: Grouped Settings cleanly into Appearance, Agents & Runtime Environment, and Developer Tools & Workspace Data"
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 16,
-    "version_name": "2.5.0",
+    "version_code": 17,
+    "version_name": "2.6.0",
     "changelog": []
   }
 }

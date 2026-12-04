@@ -466,42 +466,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
 
             const SizedBox(height: 20),
-            Text('IDE Modules & Diagnostics', style: textTheme.titleMedium),
+            Text('Agents & Runtime Environment', style: textTheme.titleMedium),
             const SizedBox(height: 8),
             Card(
               child: Column(
                 children: [
-                  SwitchListTile(
-                    title: const Text('API Network Inspector'),
-                    subtitle: const Text(
-                      'Capture masked LLM, MCP & Remote HTTP calls',
-                    ),
-                    value: settings.networkInspectorEnabled,
-                    onChanged: (v) => ref
-                        .read(appSettingsProvider.notifier)
-                        .setNetworkInspectorEnabled(v),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.auto_awesome_outlined),
-                    title: const Text('First-Launch Setup Wizard'),
-                    subtitle: const Text(
-                      'Re-run CLI Agents & Termux/Linux Bootstrap onboarding',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(AppRoutes.onboarding),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.rocket_outlined),
-                    title: const Text('Bootstrap Startup Gate'),
-                    subtitle: const Text(
-                      'Open guided rootfs downloader & runtime readiness check',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(AppRoutes.bootstrapGate),
-                  ),
-                  const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.smart_toy_outlined),
                     title: const Text('CLI Agents & OAuth Manager'),
@@ -517,45 +486,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.apps_rounded),
-                    title: const Text('Mini-Apps Studio & Runner'),
+                    leading: const Icon(Icons.hub_outlined),
+                    title: const Text('AI Providers & MCP Servers'),
+                    subtitle: const Text(
+                      'Configure Direct API keys across 108+ providers',
+                    ),
                     trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(AppRoutes.miniApps),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.public_rounded),
-                    title: const Text('Developer Browser & DevTools'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(AppRoutes.browser),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.account_tree_outlined),
-                    title: const Text('GitHub & Source Control'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(AppRoutes.github),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.auto_fix_high_outlined),
-                    title: const Text('Agent Skills & SKILL.md Manager'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(AppRoutes.skills),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.network_check_rounded),
-                    title: const Text('Open Network Inspector'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(AppRoutes.networkInspector),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.memory_rounded),
-                    title: const Text('Go IDE Engine & SSH'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(AppRoutes.bridge),
+                    onTap: () => context.go(AppRoutes.providers),
                   ),
                   const Divider(height: 1),
                   ListTile(
@@ -575,10 +512,98 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
+                    leading: const Icon(Icons.rocket_outlined),
+                    title: const Text('Bootstrap Startup Gate'),
+                    subtitle: const Text(
+                      'Guided rootfs download & runtime readiness check',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.bootstrapGate),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.memory_rounded),
+                    title: const Text('Go IDE Engine & SSH'),
+                    subtitle: const Text(
+                      'Bridge ports, health logs & SSH tunnels',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.bridge),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined),
+                    title: const Text('Re-run Setup Wizard'),
+                    subtitle: const Text(
+                      'Guided agent choice & bootstrap walkthrough',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.onboarding),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            Text(
+              'Developer Tools & Workspace Data',
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text('API Network Inspector'),
+                    subtitle: const Text(
+                      'Capture masked LLM, MCP & Bridge HTTP calls',
+                    ),
+                    value: settings.networkInspectorEnabled,
+                    onChanged: (v) => ref
+                        .read(appSettingsProvider.notifier)
+                        .setNetworkInspectorEnabled(v),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.network_check_rounded),
+                    title: const Text('Open Network Inspector'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.networkInspector),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.account_tree_outlined),
+                    title: const Text('GitHub & Source Control'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.github),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.auto_fix_high_outlined),
+                    title: const Text('Agent Skills & SKILL.md Manager'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.skills),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
                     leading: const Icon(Icons.psychology_outlined),
                     title: const Text('Agent Memory & Checkpoints'),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push(AppRoutes.memory),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.apps_rounded),
+                    title: const Text('Mini-Apps Studio & Runner'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.miniApps),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.public_rounded),
+                    title: const Text('Developer Browser & DevTools'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.browser),
                   ),
                   const Divider(height: 1),
                   ListTile(
