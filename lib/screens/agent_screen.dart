@@ -14,6 +14,7 @@ import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
 import '../providers/app_providers.dart';
 import '../services/cli_agents_service.dart';
+import '../services/linux_env_service.dart';
 import '../services/prompt_expander.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/codepulse_logo.dart';
@@ -235,7 +236,26 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
     if (text.isEmpty && _pendingAttachments.isEmpty) return;
 
     final activeAgent = ref.read(cliAgentsProvider).activeAgent;
-    if (activeAgent == CliAgentKind.api) {
+    if (activeAgent.isCliBacked) {
+      final envStatus = ref.read(linuxEnvProvider).status;
+      if (!envStatus.installed) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              envStatus.phase.isActive
+                  ? 'Linux Rootfs is still installing (${(envStatus.progressFraction * 100).round()}%). Finish install or switch to Direct API Engine.'
+                  : '${activeAgent.title} needs Local Linux Rootfs first.',
+            ),
+            action: SnackBarAction(
+              label: 'Setup',
+              onPressed: () => context.push(AppRoutes.bootstrapGate),
+            ),
+          ),
+        );
+        return;
+      }
+    } else if (activeAgent == CliAgentKind.api) {
       final provider = ref.read(providersProvider).activeProvider;
       if (provider.authType.name != 'none' && !provider.hasKey) {
         if (!mounted) return;
@@ -286,6 +306,17 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
     );
     final pendingApproval = ref.watch(
       agentSessionProvider.select((s) => s.pendingApproval),
+    );
+    final envGate = ref.watch(
+      linuxEnvProvider.select(
+        (e) => (
+          loaded: e.initialLoaded,
+          installed: e.status.installed,
+          active: e.status.phase.isActive,
+          frac: e.status.progressFraction,
+          phaseLabel: e.status.phase.label,
+        ),
+      ),
     );
 
     final scheme = Theme.of(context).colorScheme;
@@ -497,6 +528,93 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
           ),
 
           PlanTrackerCard(todos: todos),
+
+          if (envGate.active)
+            InkWell(
+              onTap: () => context.push(AppRoutes.bootstrapGate),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withAlpha(70),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: scheme.primary.withAlpha(80)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.downloading_rounded,
+                          size: 16,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Linux Bootstrap ${envGate.phaseLabel} (${(envGate.frac * 100).round()}%) · Tap for details',
+                            style: textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(
+                      value: envGate.frac > 0 ? envGate.frac : null,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (activeAgent.isCliBacked &&
+              envGate.loaded &&
+              !envGate.installed)
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(Icons.layers_outlined, color: scheme.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${activeAgent.title} needs Local Linux Rootfs',
+                            style: textTheme.titleSmall,
+                          ),
+                          Text(
+                            'Run guided Bootstrap setup or switch to Direct API Engine.',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => ref
+                          .read(cliAgentsProvider.notifier)
+                          .setActiveAgent(CliAgentKind.api),
+                      child: const Text('Direct API'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => context.push(AppRoutes.bootstrapGate),
+                      child: const Text('Setup'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
           if (pendingApproval != null)
             Card(

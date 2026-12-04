@@ -610,4 +610,66 @@ description: Validate HTTP inputs and enforce rate limits
       expect(login.automaticUrl, contains('claude.ai'));
     });
   });
+
+  group('StartupGatePolicy', () {
+    test(
+      'triggers gate for both fresh and upgraded users when rootfs is missing',
+      () {
+        expect(
+          StartupGatePolicy.shouldShowBootstrapGate(
+            settingsLoaded: false,
+            envLoaded: true,
+            envInstalled: false,
+            envInstallActive: false,
+            bootstrapGateDeferred: false,
+          ),
+          isFalse,
+        );
+        expect(
+          StartupGatePolicy.shouldShowBootstrapGate(
+            settingsLoaded: true,
+            envLoaded: true,
+            envInstalled: false,
+            envInstallActive: false,
+            bootstrapGateDeferred: false,
+          ),
+          isTrue,
+        );
+        expect(
+          StartupGatePolicy.shouldShowBootstrapGate(
+            settingsLoaded: true,
+            envLoaded: true,
+            envInstalled: true,
+            envInstallActive: false,
+            bootstrapGateDeferred: false,
+          ),
+          isFalse,
+        );
+        expect(
+          StartupGatePolicy.shouldShowBootstrapGate(
+            settingsLoaded: true,
+            envLoaded: true,
+            envInstalled: false,
+            envInstallActive: false,
+            bootstrapGateDeferred: true,
+          ),
+          isFalse,
+        );
+        expect(
+          StartupGatePolicy.hasEnoughSpaceFor(
+            freeSpaceBytes: 500 * 1024 * 1024,
+            source: BootstrapSourceType.fullGithub,
+          ),
+          isFalse,
+        );
+        expect(
+          StartupGatePolicy.hasEnoughSpaceFor(
+            freeSpaceBytes: 500 * 1024 * 1024,
+            source: BootstrapSourceType.baseMinimum,
+          ),
+          isTrue,
+        );
+      },
+    );
+  });
 }

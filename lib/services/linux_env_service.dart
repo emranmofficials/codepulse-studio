@@ -428,3 +428,37 @@ class LinuxEnvService {
     }
   }
 }
+
+/// Evaluates whether the startup Bootstrap Gate should intercept navigation.
+class StartupGatePolicy {
+  const StartupGatePolicy._();
+
+  static const int minRecommendedFullBytes = 1860 * 1024 * 1024;
+  static const int minRecommendedBaseBytes = 320 * 1024 * 1024;
+
+  static bool shouldShowBootstrapGate({
+    required bool settingsLoaded,
+    required bool envLoaded,
+    required bool envInstalled,
+    required bool envInstallActive,
+    required bool bootstrapGateDeferred,
+  }) {
+    if (!settingsLoaded || !envLoaded) return false;
+    if (envInstalled || envInstallActive) return false;
+    return !bootstrapGateDeferred;
+  }
+
+  static bool hasEnoughSpaceFor({
+    required int freeSpaceBytes,
+    required BootstrapSourceType? source,
+  }) {
+    if (freeSpaceBytes <= 0 || source == null) return true;
+    return switch (source) {
+      BootstrapSourceType.fullGithub || BootstrapSourceType.fullHuggingFace =>
+        freeSpaceBytes >= minRecommendedFullBytes,
+      BootstrapSourceType.baseMinimum =>
+        freeSpaceBytes >= minRecommendedBaseBytes,
+      BootstrapSourceType.directUrl || BootstrapSourceType.localZip => true,
+    };
+  }
+}

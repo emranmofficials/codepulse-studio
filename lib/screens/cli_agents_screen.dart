@@ -140,7 +140,7 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
               leading: const Icon(Icons.layers_outlined),
               actions: [
                 TextButton(
-                  onPressed: () => context.push(AppRoutes.linuxEnv),
+                  onPressed: () => context.push(AppRoutes.bootstrapGate),
                   child: const Text('Setup Rootfs'),
                 ),
               ],

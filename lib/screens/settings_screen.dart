@@ -493,6 +493,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
+                    leading: const Icon(Icons.rocket_outlined),
+                    title: const Text('Bootstrap Startup Gate'),
+                    subtitle: const Text(
+                      'Open guided rootfs downloader & runtime readiness check',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(AppRoutes.bootstrapGate),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
                     leading: const Icon(Icons.smart_toy_outlined),
                     title: const Text('CLI Agents & OAuth Manager'),
                     subtitle: Text(

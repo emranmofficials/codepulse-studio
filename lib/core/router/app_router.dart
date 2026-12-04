@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../screens/agent_screen.dart';
+import '../../screens/bootstrap_gate_screen.dart';
 import '../../screens/bridge_screen.dart';
 import '../../screens/browser_screen.dart';
 import '../../screens/cli_agents_screen.dart';
@@ -46,6 +47,7 @@ class AppRoutes {
   static const github = '/github';
   static const skills = '/skills';
   static const linuxEnv = '/linux-env';
+  static const bootstrapGate = '/bootstrap-gate';
   static const cliAgents = '/cli-agents';
   static const onboarding = '/onboarding';
 }
@@ -194,6 +196,11 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.linuxEnv,
       builder: (context, state) => const LinuxEnvScreen(),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: AppRoutes.bootstrapGate,
+      builder: (context, state) => const BootstrapGateScreen(),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

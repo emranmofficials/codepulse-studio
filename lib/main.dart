@@ -5,6 +5,7 @@ import 'package:local_auth/local_auth.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/app_providers.dart';
+import 'services/linux_env_service.dart';
 import 'widgets/app_update_dialog.dart';
 
 void main() {
@@ -23,6 +24,7 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
   bool _unlocked = true;
   bool _checkedBio = false;
   bool _checkedUpdate = false;
+  bool _launchedBootstrapGate = false;
   bool _launchedOnboarding = false;
 
   @override
@@ -80,8 +82,39 @@ class _CodePulseAppState extends ConsumerState<CodePulseApp> {
     final onboardingCompleted = ref.watch(
       appSettingsProvider.select((s) => s.onboardingCompleted),
     );
+    final bootstrapGateDeferred = ref.watch(
+      appSettingsProvider.select((s) => s.bootstrapGateDeferred),
+    );
+    final envGate = ref.watch(
+      linuxEnvProvider.select(
+        (e) => (
+          loaded: e.initialLoaded,
+          installed: e.status.installed,
+          active: e.status.phase.isActive,
+        ),
+      ),
+    );
 
-    if (settingsLoaded && !onboardingCompleted && !_launchedOnboarding) {
+    final showGate = StartupGatePolicy.shouldShowBootstrapGate(
+      settingsLoaded: settingsLoaded,
+      envLoaded: envGate.loaded,
+      envInstalled: envGate.installed,
+      envInstallActive: envGate.active,
+      bootstrapGateDeferred: bootstrapGateDeferred,
+    );
+
+    if (showGate && !_launchedBootstrapGate) {
+      _launchedBootstrapGate = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          appRouter.go(AppRoutes.bootstrapGate);
+        }
+      });
+    } else if (settingsLoaded &&
+        envGate.loaded &&
+        !showGate &&
+        !onboardingCompleted &&
+        !_launchedOnboarding) {
       _launchedOnboarding = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {

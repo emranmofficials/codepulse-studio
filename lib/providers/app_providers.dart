@@ -124,6 +124,7 @@ class AppSettingsState {
     this.groupByWorkspace = true,
     this.showArchivedChats = false,
     this.onboardingCompleted = false,
+    this.bootstrapGateDeferred = false,
     this.settingsLoaded = false,
   });
 
@@ -145,6 +146,7 @@ class AppSettingsState {
   final bool groupByWorkspace;
   final bool showArchivedChats;
   final bool onboardingCompleted;
+  final bool bootstrapGateDeferred;
   final bool settingsLoaded;
 
   AppSettingsState copyWith({
@@ -166,6 +168,7 @@ class AppSettingsState {
     bool? groupByWorkspace,
     bool? showArchivedChats,
     bool? onboardingCompleted,
+    bool? bootstrapGateDeferred,
     bool? settingsLoaded,
   }) {
     return AppSettingsState(
@@ -189,6 +192,8 @@ class AppSettingsState {
       groupByWorkspace: groupByWorkspace ?? this.groupByWorkspace,
       showArchivedChats: showArchivedChats ?? this.showArchivedChats,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      bootstrapGateDeferred:
+          bootstrapGateDeferred ?? this.bootstrapGateDeferred,
       settingsLoaded: settingsLoaded ?? this.settingsLoaded,
     );
   }
@@ -237,6 +242,8 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
       groupByWorkspace: prefs.getBool('cp_group_by_workspace') ?? true,
       showArchivedChats: prefs.getBool('cp_show_archived_chats') ?? false,
       onboardingCompleted: prefs.getBool('cp_onboarding_completed') ?? false,
+      bootstrapGateDeferred:
+          prefs.getBool('cp_bootstrap_gate_deferred') ?? false,
       settingsLoaded: true,
     );
   }
@@ -245,6 +252,12 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
     state = state.copyWith(onboardingCompleted: val);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('cp_onboarding_completed', val);
+  }
+
+  Future<void> setBootstrapGateDeferred(bool val) async {
+    state = state.copyWith(bootstrapGateDeferred: val);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cp_bootstrap_gate_deferred', val);
   }
 
   Future<void> setNetworkInspectorEnabled(bool val) async {
@@ -2434,31 +2447,48 @@ class LinuxEnvState {
     this.status = const LinuxEnvStatus(),
     this.selectedSource = BootstrapSourceType.fullGithub,
     this.loading = false,
+    this.initialLoaded = false,
   });
 
   final LinuxEnvStatus status;
   final BootstrapSourceType selectedSource;
   final bool loading;
+  final bool initialLoaded;
 
   LinuxEnvState copyWith({
     LinuxEnvStatus? status,
     BootstrapSourceType? selectedSource,
     bool? loading,
+    bool? initialLoaded,
   }) => LinuxEnvState(
     status: status ?? this.status,
     selectedSource: selectedSource ?? this.selectedSource,
     loading: loading ?? this.loading,
+    initialLoaded: initialLoaded ?? this.initialLoaded,
   );
 }
 
 class LinuxEnvNotifier extends Notifier<LinuxEnvState> {
   StreamSubscription<LinuxEnvStatus>? _sub;
+  bool _bridgeSyncedForInstall = false;
 
   @override
   LinuxEnvState build() {
     _sub?.cancel();
     _sub = _service.watchEvents().listen((snapshot) {
-      state = state.copyWith(status: snapshot, loading: false);
+      final becameInstalled =
+          !state.status.installed &&
+          snapshot.installed &&
+          snapshot.phase == EnvInstallerPhase.success;
+      state = state.copyWith(
+        status: snapshot,
+        loading: false,
+        initialLoaded: true,
+      );
+      if (becameInstalled && !_bridgeSyncedForInstall) {
+        _bridgeSyncedForInstall = true;
+        Future.microtask(_onBootstrapReady);
+      }
     });
     ref.onDispose(() {
       _sub?.cancel();
@@ -2470,6 +2500,19 @@ class LinuxEnvNotifier extends Notifier<LinuxEnvState> {
 
   LinuxEnvService get _service => ref.read(linuxEnvServiceProvider);
 
+  Future<void> _onBootstrapReady() async {
+    await ref
+        .read(appSettingsProvider.notifier)
+        .setBootstrapGateDeferred(false);
+    final engine = ref.read(cliAgentsProvider).engineStatus;
+    if (engine.running) {
+      await ref
+          .read(cliAgentsProvider.notifier)
+          .ensureBridgeReady(restart: true);
+    }
+    await ref.read(cliAgentsProvider.notifier).refreshAll();
+  }
+
   void selectSource(BootstrapSourceType source) {
     state = state.copyWith(selectedSource: source);
   }
@@ -2477,7 +2520,7 @@ class LinuxEnvNotifier extends Notifier<LinuxEnvState> {
   Future<void> refresh() async {
     state = state.copyWith(loading: true);
     final status = await _service.getStatus();
-    state = state.copyWith(status: status, loading: false);
+    state = state.copyWith(status: status, loading: false, initialLoaded: true);
   }
 
   Future<bool> startInstall({
@@ -2485,6 +2528,7 @@ class LinuxEnvNotifier extends Notifier<LinuxEnvState> {
     String? customUrl,
     String? localPath,
   }) async {
+    _bridgeSyncedForInstall = false;
     final targetSource = sourceType ?? state.selectedSource;
     final ok = await _service.startInstall(
       sourceType: targetSource,
@@ -2501,6 +2545,7 @@ class LinuxEnvNotifier extends Notifier<LinuxEnvState> {
   }
 
   Future<void> resetEnvironment({required bool wipeHome}) async {
+    _bridgeSyncedForInstall = false;
     state = state.copyWith(loading: true);
     final updated = await _service.resetEnvironment(wipeHome: wipeHome);
     state = state.copyWith(status: updated ?? state.status, loading: false);

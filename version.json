@@ -1,16 +1,16 @@
 {
-  "version_code": 12,
-  "version_name": "2.1.0",
+  "version_code": 13,
+  "version_name": "2.2.0",
   "min_supported_version_code": 1,
   "changelog": [
-    "CLI-First Multi-Agent Architecture: Switch seamlessly between Claude Code CLI, OpenCode CLI (200+ providers), OpenAI Codex CLI, Antigravity Hub, and Direct API Engine",
-    "Termux CLI Installer & OAuth Login Manager: One-tap install/update for CLI binaries inside Termux with live install logs, Claude.ai OAuth + code flow, OpenCode provider OAuth/API keys, Codex ChatGPT OAuth, and AGY Hub accounts",
-    "Updated First-Launch Onboarding Step 2 for CLI-First coding agent selection & upgraded Go Bridge dynamic agent flags + Claude glibc launcher"
+    "Guided Bootstrap & Startup Gate: Dedicated first-launch & upgrade gate checking Termux/Linux rootfs readiness with hardware checks, SHA-256 progress, Hugging Face mirror fallback, and Direct API Engine deferral",
+    "Auto Bridge Reload on Bootstrap Complete: Automatically reloads Go IDE Engine with Termux PREFIX, glibc wrapper, and TLS certs as soon as rootfs verification finishes",
+    "In-Chat Runtime Readiness Banner: Shows live background rootfs progress or quick Setup / Direct API switch directly inside Chat and CLI Agents Manager"
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 12,
-    "version_name": "2.1.0",
+    "version_code": 13,
+    "version_name": "2.2.0",
     "changelog": []
   }
 }
