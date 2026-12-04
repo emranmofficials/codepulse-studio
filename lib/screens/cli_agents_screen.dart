@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/app_providers.dart';
+import '../services/browser_helper.dart';
 import '../services/cli_agents_service.dart';
 
 class CliAgentsScreen extends ConsumerStatefulWidget {
@@ -17,7 +18,7 @@ class CliAgentsScreen extends ConsumerStatefulWidget {
 }
 
 class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabCtrl;
   final _claudeCodeCtrl = TextEditingController();
   final _ocSearchCtrl = TextEditingController();
@@ -33,6 +34,7 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tabCtrl = TabController(
       length: 4,
       vsync: this,
@@ -43,6 +45,7 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tabCtrl.dispose();
     _claudeCodeCtrl.dispose();
     _ocSearchCtrl.dispose();
@@ -53,41 +56,54 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      Future.microtask(() async {
+        await ref.read(cliAgentsProvider.notifier).pollClaudeLogin();
+        await ref.read(cliAgentsProvider.notifier).refreshAll();
+      });
+    }
+  }
+
   void _showSnack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  Future<void> _openAuthUrl(String url) async {
-    if (url.trim().isEmpty) return;
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.public_rounded),
-              title: const Text('Open in CodePulse Browser'),
-              subtitle: Text(url, maxLines: 1, overflow: TextOverflow.ellipsis),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                context.push(AppRoutes.browser, extra: url);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.open_in_new_rounded),
-              title: const Text('Open in External System Browser'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                ref.read(appUpdateServiceProvider).openExternalUrl(url);
-              },
-            ),
-          ],
-        ),
+  Future<void> _openAuthUrl(
+    String url, {
+    required CliAgentKind agent,
+    String? claudeLoginId,
+    String? openCodeProviderId,
+  }) async {
+    if (url.trim().isEmpty || !mounted) return;
+
+    if (BrowserHelper.isGoogleSignInUrl(url)) {
+      await ref.read(appUpdateServiceProvider).openExternalUrl(url);
+      _showSnack(
+        'Finish Google Sign-In in Chrome — returning to CodePulse auto-syncs your account.',
+      );
+      return;
+    }
+
+    final completed = await context.push<bool>(
+      AppRoutes.browser,
+      extra: BrowserRouteArgs(
+        initialUrl: url,
+        oauthAgent: agent,
+        claudeLoginId: claudeLoginId,
+        openCodeProviderId: openCodeProviderId,
       ),
     );
+    if (!mounted) return;
+    await ref.read(cliAgentsProvider.notifier).pollClaudeLogin();
+    await ref.read(cliAgentsProvider.notifier).refreshAll();
+    if (completed == true && mounted) {
+      setState(() {
+        _statusNotice = '${agent.title} connected and verified.';
+      });
+    }
   }
 
   @override
@@ -335,9 +351,18 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                 FilledButton.icon(
                   onPressed: job.running
                       ? null
-                      : () => ref
-                            .read(cliAgentsProvider.notifier)
-                            .installOrUpdateCli(kind, update: status.installed),
+                      : () async {
+                          final err = await ref
+                              .read(cliAgentsProvider.notifier)
+                              .installOrUpdateCli(
+                                kind,
+                                update: status.installed,
+                              );
+                          if (err != null && mounted) {
+                            setState(() => _statusNotice = err);
+                            _showSnack(err);
+                          }
+                        },
                   icon: job.running
                       ? const SizedBox(
                           width: 14,
@@ -447,10 +472,14 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                               .read(cliAgentsProvider.notifier)
                               .startClaudeLogin(method: 'claudeai');
                           if (sess != null && sess.automaticUrl.isNotEmpty) {
-                            await _openAuthUrl(sess.automaticUrl);
+                            await _openAuthUrl(
+                              sess.automaticUrl,
+                              agent: CliAgentKind.claude,
+                              claudeLoginId: sess.loginId,
+                            );
                           } else {
                             _showSnack(
-                              'Ensure Claude Code CLI is installed first.',
+                              'Ensure Claude Code CLI is installed in Termux first.',
                             );
                           }
                         },
@@ -463,7 +492,11 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                               .read(cliAgentsProvider.notifier)
                               .startClaudeLogin(method: 'console');
                           if (sess != null && sess.automaticUrl.isNotEmpty) {
-                            await _openAuthUrl(sess.automaticUrl);
+                            await _openAuthUrl(
+                              sess.automaticUrl,
+                              agent: CliAgentKind.claude,
+                              claudeLoginId: sess.loginId,
+                            );
                           }
                         },
                         icon: const Icon(Icons.key_outlined),
@@ -506,7 +539,11 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                             ),
                           if (login.manualUrl.isNotEmpty)
                             TextButton(
-                              onPressed: () => _openAuthUrl(login.manualUrl),
+                              onPressed: () => _openAuthUrl(
+                                login.manualUrl,
+                                agent: CliAgentKind.claude,
+                                claudeLoginId: login.loginId,
+                              ),
                               child: const Text('Re-open Auth Page in Browser'),
                             ),
                           const SizedBox(height: 6),
@@ -680,16 +717,22 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                         onPressed: () async {
                           final eng = await ref
                               .read(cliAgentsProvider.notifier)
-                              .ensureBridgeReady();
-                          final res = await ref
-                              .read(cliAgentsServiceProvider)
-                              .startOpenCodeOAuth(
-                                eng.baseUrl,
-                                eng.headerName,
-                                providerId: _ocSelectedProvider,
+                              .ensureBridgeReady(
+                                requiredAgent: CliAgentKind.opencode,
                               );
+                          final svc = ref.read(cliAgentsServiceProvider);
+                          await svc.startOpenCode(eng.baseUrl, eng.headerName);
+                          final res = await svc.startOpenCodeOAuth(
+                            eng.baseUrl,
+                            eng.headerName,
+                            providerId: _ocSelectedProvider,
+                          );
                           if (res.url != null && res.url!.isNotEmpty) {
-                            await _openAuthUrl(res.url!);
+                            await _openAuthUrl(
+                              res.url!,
+                              agent: CliAgentKind.opencode,
+                              openCodeProviderId: _ocSelectedProvider,
+                            );
                           } else {
                             _showSnack(
                               res.error ??
@@ -850,7 +893,7 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                     onPressed: () async {
                       final eng = await ref
                           .read(cliAgentsProvider.notifier)
-                          .ensureBridgeReady();
+                          .ensureBridgeReady(requiredAgent: CliAgentKind.codex);
                       final svc = ref.read(cliAgentsServiceProvider);
                       await svc.startCodex(eng.baseUrl, eng.headerName);
                       final rpc = await svc.codexRpc(
@@ -864,7 +907,7 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                           : const <String, Object?>{};
                       final authUrl = res['authUrl'] as String?;
                       if (authUrl != null && authUrl.isNotEmpty) {
-                        await _openAuthUrl(authUrl);
+                        await _openAuthUrl(authUrl, agent: CliAgentKind.codex);
                       } else {
                         _showSnack(
                           rpc['error']?.toString() ??
@@ -961,7 +1004,7 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Antigravity Hub OAuth & Accounts',
+                    'AGY Hub OAuth & Accounts',
                     style: textTheme.titleMedium,
                   ),
                   const SizedBox(height: 6),
@@ -969,12 +1012,15 @@ class _CliAgentsScreenState extends ConsumerState<CliAgentsScreen>
                     onPressed: () async {
                       final eng = await ref
                           .read(cliAgentsProvider.notifier)
-                          .ensureBridgeReady();
+                          .ensureBridgeReady(requiredAgent: CliAgentKind.agy);
                       final res = await ref
                           .read(cliAgentsServiceProvider)
                           .startAgyLogin(eng.baseUrl, eng.headerName);
                       if (res.authUrl != null && res.authUrl!.isNotEmpty) {
-                        await _openAuthUrl(res.authUrl!);
+                        await _openAuthUrl(
+                          res.authUrl!,
+                          agent: CliAgentKind.agy,
+                        );
                       } else {
                         _showSnack(res.error ?? 'Unable to start AGY login');
                       }

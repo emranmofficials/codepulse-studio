@@ -1468,7 +1468,7 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     try {
       final engine = await ref
           .read(cliAgentsProvider.notifier)
-          .ensureBridgeReady(workspaceDir: projectRoot);
+          .ensureBridgeReady(workspaceDir: projectRoot, requiredAgent: agent);
       if (!engine.running) {
         throw Exception(
           engine.error ?? 'Local Go IDE Engine is not running on this device. Start it from CLI Agents & OAuth Manager.',
@@ -2734,9 +2734,21 @@ class CliAgentsNotifier extends Notifier<CliAgentsState> {
   Future<LocalEngineStatus> ensureBridgeReady({
     String? workspaceDir,
     bool restart = false,
+    CliAgentKind? requiredAgent,
   }) async {
+    if (requiredAgent != null &&
+        requiredAgent.isCliBacked &&
+        !state.enabledCliAgents.contains(requiredAgent)) {
+      await toggleCliAgentEnabled(requiredAgent, true);
+    }
+
     var status = await _engine.getStatus();
-    if (!status.running || restart) {
+    final needsAgentRestart =
+        requiredAgent != null &&
+        requiredAgent.isCliBacked &&
+        status.running &&
+        !status.enabledAgents.contains(requiredAgent.id);
+    if (!status.running || restart || needsAgentRestart) {
       final enabled = state.enabledCliAgents;
       status = await _engine.startEngine(
         workspaceDir:
@@ -2745,7 +2757,7 @@ class CliAgentsNotifier extends Notifier<CliAgentsState> {
         enableClaude: enabled.contains(CliAgentKind.claude),
         enableOpencode: enabled.contains(CliAgentKind.opencode),
         enableCodex: enabled.contains(CliAgentKind.codex),
-        restartIfRunning: restart,
+        restartIfRunning: restart || needsAgentRestart,
       );
       if (status.running) {
         await _svc.waitForHealth(status.baseUrl);
@@ -2803,12 +2815,17 @@ class CliAgentsNotifier extends Notifier<CliAgentsState> {
     }
   }
 
-  Future<void> installOrUpdateCli(
+  Future<String?> installOrUpdateCli(
     CliAgentKind kind, {
     bool update = false,
   }) async {
-    final eng = await ensureBridgeReady();
-    if (!eng.running) return;
+    if (!ref.read(linuxEnvProvider).status.installed) {
+      return 'Termux / Linux Rootfs must be installed before installing ${kind.title}.';
+    }
+    final eng = await ensureBridgeReady(requiredAgent: kind);
+    if (!eng.running) {
+      return eng.error ?? 'Go IDE Bridge could not start on this device.';
+    }
     final job = await _svc.startInstallOrUpdate(
       eng.baseUrl,
       eng.headerName,
@@ -2819,18 +2836,29 @@ class CliAgentsNotifier extends Notifier<CliAgentsState> {
     updated[kind] = state.statusFor(kind).copyWith(job: job);
     state = state.copyWith(statuses: updated);
 
+    if (job.error != null && job.error!.isNotEmpty && !job.running) {
+      return job.error;
+    }
+
     _jobTimer?.cancel();
     _jobTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
-      final latest = await _svc.fetchCliJob(eng.baseUrl, eng.headerName, kind);
-      final nextMap = Map<CliAgentKind, CliAgentStatus>.from(state.statuses);
-      nextMap[kind] = state.statusFor(kind).copyWith(job: latest);
-      state = state.copyWith(statuses: nextMap);
-      if (!latest.running) {
-        _jobTimer?.cancel();
-        _jobTimer = null;
-        await refreshAll();
-      }
+      try {
+        final latest = await _svc.fetchCliJob(
+          eng.baseUrl,
+          eng.headerName,
+          kind,
+        );
+        final nextMap = Map<CliAgentKind, CliAgentStatus>.from(state.statuses);
+        nextMap[kind] = state.statusFor(kind).copyWith(job: latest);
+        state = state.copyWith(statuses: nextMap);
+        if (!latest.running) {
+          _jobTimer?.cancel();
+          _jobTimer = null;
+          await refreshAll();
+        }
+      } catch (_) {}
     });
+    return null;
   }
 
   Future<ClaudeOAuthSession?> startClaudeLogin({

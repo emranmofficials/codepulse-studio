@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/app_providers.dart';
 import '../services/browser_helper.dart';
+import '../services/cli_agents_service.dart';
 
 class _BrowserTab {
   _BrowserTab({
@@ -29,9 +31,10 @@ class _BrowserTab {
 }
 
 class BrowserScreen extends ConsumerStatefulWidget {
-  const BrowserScreen({super.key, this.initialUrl});
+  const BrowserScreen({super.key, this.initialUrl, this.oauthArgs});
 
   final String? initialUrl;
+  final BrowserRouteArgs? oauthArgs;
 
   @override
   ConsumerState<BrowserScreen> createState() => _BrowserScreenState();
@@ -46,6 +49,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   final List<String> _consoleLogs = [];
   bool _showConsole = false;
   String? _erudaSource;
+  Timer? _oauthPollTimer;
+  bool _oauthDone = false;
+  bool _oauthSubmitting = false;
+  String? _oauthMessage;
 
   _BrowserTab? get _activeTab =>
       _tabs.isEmpty ? null : _tabs[_activeIdx.clamp(0, _tabs.length - 1)];
@@ -53,14 +60,234 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   @override
   void initState() {
     super.initState();
-    _addTab(widget.initialUrl ?? 'https://duckduckgo.com');
+    _addTab(
+      widget.oauthArgs?.initialUrl ??
+          widget.initialUrl ??
+          'https://duckduckgo.com',
+    );
+    if (widget.oauthArgs?.oauthAgent != null) {
+      _oauthPollTimer = Timer.periodic(
+        const Duration(milliseconds: 1800),
+        (_) => _pollOAuthCompletion(),
+      );
+    }
   }
 
   @override
   void dispose() {
+    _oauthPollTimer?.cancel();
+    _oauthPollTimer = null;
     _urlCtrl.dispose();
     _evalCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _completeOAuthSuccess(String message) async {
+    if (_oauthDone || !mounted) return;
+    _oauthDone = true;
+    _oauthPollTimer?.cancel();
+    await ref.read(cliAgentsProvider.notifier).refreshAll();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+    if (GoRouter.of(context).canPop()) {
+      context.pop(true);
+    }
+  }
+
+  Future<void> _pollOAuthCompletion() async {
+    final args = widget.oauthArgs;
+    final agent = args?.oauthAgent;
+    if (agent == null || _oauthDone || _oauthSubmitting || !mounted) return;
+    final eng = ref.read(cliAgentsProvider).engineStatus;
+    if (!eng.running) return;
+    final svc = ref.read(cliAgentsServiceProvider);
+
+    try {
+      switch (agent) {
+        case CliAgentKind.claude:
+          final loginId =
+              args?.claudeLoginId ??
+              ref.read(cliAgentsProvider).claudeLogin?.loginId;
+          if (loginId != null && loginId.isNotEmpty) {
+            final latest = await svc.pollClaudeLogin(
+              eng.baseUrl,
+              eng.headerName,
+              loginId,
+            );
+            if (latest?.state == 'success') {
+              await _completeOAuthSuccess('Claude Code authenticated!');
+              return;
+            }
+          }
+          final st = await svc.fetchStatus(
+            eng.baseUrl,
+            eng.headerName,
+            CliAgentKind.claude,
+          );
+          if (st.loggedIn) {
+            await _completeOAuthSuccess('Claude Code authenticated!');
+          }
+        case CliAgentKind.codex:
+          final st = await svc.fetchStatus(
+            eng.baseUrl,
+            eng.headerName,
+            CliAgentKind.codex,
+          );
+          if (st.loggedIn) {
+            await _completeOAuthSuccess('Codex authenticated!');
+          }
+        case CliAgentKind.agy:
+          final accts = await svc.fetchAgyAccounts(eng.baseUrl, eng.headerName);
+          if (accts.any((a) => a.active)) {
+            await _completeOAuthSuccess('AGY Hub account connected!');
+          }
+        case CliAgentKind.opencode:
+          final st = await svc.fetchStatus(
+            eng.baseUrl,
+            eng.headerName,
+            CliAgentKind.opencode,
+          );
+          if (st.loggedIn) {
+            await _completeOAuthSuccess('OpenCode provider connected!');
+          }
+        case CliAgentKind.api:
+          break;
+      }
+    } catch (_) {}
+  }
+
+  Future<bool> _handleOAuthUrl(String url, {bool beforeLoad = false}) async {
+    final args = widget.oauthArgs;
+    final agent = args?.oauthAgent;
+    if (agent == null || _oauthDone || _oauthSubmitting) return false;
+
+    final eng = ref.read(cliAgentsProvider).engineStatus;
+    final svc = ref.read(cliAgentsServiceProvider);
+
+    if (BrowserHelper.isLoopbackOAuthCallbackUrl(url)) {
+      if (agent == CliAgentKind.opencode) {
+        _oauthSubmitting = true;
+        if (mounted) {
+          setState(() => _oauthMessage = 'Forwarding OpenCode OAuth callback…');
+        }
+        try {
+          final res = await svc.forwardOpenCodeCallback(
+            eng.baseUrl,
+            eng.headerName,
+            url,
+          );
+          if (res.ok) {
+            await _completeOAuthSuccess('OpenCode OAuth completed!');
+          } else if (mounted) {
+            setState(() => _oauthMessage = res.error ?? 'OAuth callback error');
+          }
+        } finally {
+          _oauthSubmitting = false;
+        }
+        return beforeLoad;
+      }
+
+      if (agent == CliAgentKind.agy) {
+        _oauthSubmitting = true;
+        if (mounted) {
+          setState(() => _oauthMessage = 'Forwarding AGY Hub callback…');
+        }
+        try {
+          final res = await svc.forwardAgyCallback(
+            eng.baseUrl,
+            eng.headerName,
+            url,
+          );
+          if (res.ok) {
+            await _completeOAuthSuccess('AGY Hub account connected!');
+          } else if (mounted) {
+            setState(() => _oauthMessage = res.error ?? 'Callback error');
+          }
+        } finally {
+          _oauthSubmitting = false;
+        }
+        return beforeLoad;
+      }
+
+      if (!beforeLoad) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        await _pollOAuthCompletion();
+      }
+      return false;
+    }
+
+    if (agent == CliAgentKind.claude) {
+      final code = BrowserHelper.extractClaudeOAuthCode(url);
+      if (code != null) {
+        _oauthSubmitting = true;
+        if (mounted) {
+          setState(
+            () => _oauthMessage = 'Submitting Claude authorization code…',
+          );
+        }
+        try {
+          final res = await ref
+              .read(cliAgentsProvider.notifier)
+              .submitClaudeCode(code);
+          if (res?.state == 'success') {
+            await _completeOAuthSuccess('Claude Code authenticated!');
+          } else {
+            await _pollOAuthCompletion();
+          }
+        } finally {
+          _oauthSubmitting = false;
+        }
+        return beforeLoad;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _tryExtractClaudeDomCode(
+    WebViewController ctrl,
+    String url,
+  ) async {
+    final args = widget.oauthArgs;
+    if (args?.oauthAgent != CliAgentKind.claude ||
+        _oauthDone ||
+        _oauthSubmitting) {
+      return;
+    }
+    if (!url.contains('claude.ai') &&
+        !url.contains('claude.com') &&
+        !url.contains('anthropic.com')) {
+      return;
+    }
+    try {
+      final raw = await ctrl.runJavaScriptReturningResult(
+        'document.body ? document.body.innerText : ""',
+      );
+      var text = raw.toString();
+      if (text.startsWith('"') && text.endsWith('"')) {
+        text = jsonDecode(text) as String;
+      }
+      final code = BrowserHelper.extractClaudeOAuthCode(url, pageText: text);
+      if (code != null) {
+        _oauthSubmitting = true;
+        if (mounted) {
+          setState(
+            () => _oauthMessage =
+                'Detected Claude auth code — finishing sign-in…',
+          );
+        }
+        try {
+          final res = await ref
+              .read(cliAgentsProvider.notifier)
+              .submitClaudeCode(code);
+          if (res?.state == 'success') {
+            await _completeOAuthSuccess('Claude Code authenticated!');
+          }
+        } finally {
+          _oauthSubmitting = false;
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _addTab(String rawUrl) async {
@@ -84,6 +311,17 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             if (!mounted) return;
             setState(() => tab.progress = p);
           },
+          onNavigationRequest: (request) {
+            if (widget.oauthArgs?.oauthAgent != null &&
+                BrowserHelper.isLoopbackOAuthCallbackUrl(request.url)) {
+              final agent = widget.oauthArgs!.oauthAgent!;
+              if (agent == CliAgentKind.opencode || agent == CliAgentKind.agy) {
+                unawaited(_handleOAuthUrl(request.url, beforeLoad: true));
+                return NavigationDecision.prevent;
+              }
+            }
+            return NavigationDecision.navigate;
+          },
           onPageStarted: (url) {
             if (!mounted) return;
             setState(() {
@@ -103,7 +341,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 if (parsed.isNotEmpty) title = parsed;
               } catch (_) {}
               await _hookConsole(tab.controller);
+              await _tryExtractClaudeDomCode(tab.controller, url);
             }
+            await _handleOAuthUrl(url, beforeLoad: false);
             if (mounted) {
               setState(() {
                 tab.url = url;
@@ -314,6 +554,38 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       ),
       body: Column(
         children: [
+          if (widget.oauthArgs?.oauthAgent != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              color: scheme.primaryContainer.withAlpha(85),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.verified_user_outlined,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _oauthMessage ??
+                          'Auto-OAuth active for ${widget.oauthArgs!.oauthAgent!.title} · Callbacks are captured automatically.',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      final u = tab?.url ?? widget.oauthArgs!.initialUrl;
+                      ref.read(appUpdateServiceProvider).openExternalUrl(u);
+                    },
+                    child: const Text('External Browser'),
+                  ),
+                ],
+              ),
+            ),
           if (tab != null && tab.progress < 100)
             LinearProgressIndicator(value: tab.progress / 100.0),
           // Multi-tab strip + Back/Forward/Reload

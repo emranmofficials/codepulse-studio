@@ -101,4 +101,50 @@ class BrowserHelper {
   }
 })();
 ''';
+
+  /// Matches OAuth loopback callback URLs like
+  /// `http://127.0.0.1:1455/auth/callback?code=...&state=...` or `http://localhost:.../callback?...`.
+  static bool isLoopbackOAuthCallbackUrl(String? url) {
+    if (url == null || url.trim().isEmpty) return false;
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || uri.scheme != 'http') return false;
+    final host = uri.host.toLowerCase();
+    if (host != '127.0.0.1' && host != 'localhost') return false;
+    if (!uri.hasPort) return false;
+    final pathLower = uri.path.toLowerCase();
+    final qp = uri.queryParameters;
+    final hasAuthParams =
+        qp.containsKey('code') ||
+        qp.containsKey('state') ||
+        qp.containsKey('error');
+    return pathLower.contains('callback') || hasAuthParams;
+  }
+
+  /// Extracts Anthropic Claude Code OAuth `code#state` from either the redirect
+  /// URL (`platform.claude.com/oauth/code/callback?code=...&state=...`) or page text.
+  static String? extractClaudeOAuthCode(String? url, {String? pageText}) {
+    if (url != null && url.trim().isNotEmpty) {
+      final uri = Uri.tryParse(url.trim());
+      if (uri != null) {
+        final host = uri.host.toLowerCase();
+        if (host.contains('claude.ai') ||
+            host.contains('anthropic.com') ||
+            host.contains('claude.com')) {
+          final code = uri.queryParameters['code']?.trim() ?? '';
+          final state = uri.queryParameters['state']?.trim() ?? '';
+          if (code.length >= 12) {
+            return state.isNotEmpty ? '$code#$state' : code;
+          }
+        }
+      }
+    }
+    if (pageText != null && pageText.isNotEmpty) {
+      final match = RegExp(r'\b([A-Za-z0-9_-]{16,}#[A-Za-z0-9_-]{8,})\b')
+          .firstMatch(pageText);
+      if (match != null) {
+        return match.group(1);
+      }
+    }
+    return null;
+  }
 }

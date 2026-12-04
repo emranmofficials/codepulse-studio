@@ -66,18 +66,36 @@ enum CliAgentKind {
   }
 }
 
+class BrowserRouteArgs {
+  const BrowserRouteArgs({
+    required this.initialUrl,
+    this.oauthAgent,
+    this.claudeLoginId,
+    this.openCodeProviderId,
+    this.openCodeMethodIndex = 0,
+  });
+
+  final String initialUrl;
+  final CliAgentKind? oauthAgent;
+  final String? claudeLoginId;
+  final String? openCodeProviderId;
+  final int openCodeMethodIndex;
+}
+
 class CliInstallJob {
   const CliInstallJob({
     this.kind = '',
     this.running = false,
     this.exitCode,
     this.log = '',
+    this.error,
   });
 
   final String kind;
   final bool running;
   final int? exitCode;
   final String log;
+  final String? error;
 
   factory CliInstallJob.fromJson(Map<String, Object?>? json) {
     if (json == null) return const CliInstallJob();
@@ -86,6 +104,7 @@ class CliInstallJob {
       running: (json['running'] as bool?) ?? false,
       exitCode: (json['exit_code'] as num?)?.toInt(),
       log: (json['log'] as String?) ?? '',
+      error: json['error'] as String?,
     );
   }
 }
@@ -284,10 +303,21 @@ class CliAgentsService {
   }
 
   static CliInstallJob parseCliJobJson(Map<String, Object?> json) {
+    final topErr = json['error'] as String?;
     final inner = json['job'] is Map
         ? Map<String, Object?>.from(json['job'] as Map)
         : json;
-    return CliInstallJob.fromJson(inner);
+    final parsed = CliInstallJob.fromJson(inner);
+    if (parsed.error == null && topErr != null && topErr.isNotEmpty) {
+      return CliInstallJob(
+        kind: parsed.kind,
+        running: parsed.running,
+        exitCode: parsed.exitCode ?? 1,
+        log: parsed.log,
+        error: topErr,
+      );
+    }
+    return parsed;
   }
 
   Future<Map<String, Object?>> _requestJson(
@@ -340,7 +370,7 @@ class CliAgentsService {
   }
 
   Future<bool> waitForHealth(String baseUrl) async {
-    for (var i = 0; i < 16; i++) {
+    for (var i = 0; i < 32; i++) {
       final res = await _requestJson(
         'GET',
         '$baseUrl/api/health',

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../services/cli_agents_service.dart';
+
 import '../../screens/agent_screen.dart';
 import '../../screens/bootstrap_gate_screen.dart';
 import '../../screens/bridge_screen.dart';
@@ -179,8 +181,13 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,
       path: AppRoutes.browser,
-      builder: (context, state) =>
-          BrowserScreen(initialUrl: state.extra as String?),
+      builder: (context, state) {
+        final extra = state.extra;
+        if (extra is BrowserRouteArgs) {
+          return BrowserScreen(initialUrl: extra.initialUrl, oauthArgs: extra);
+        }
+        return BrowserScreen(initialUrl: extra as String?);
+      },
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

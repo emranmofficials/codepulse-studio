@@ -672,4 +672,49 @@ description: Validate HTTP inputs and enforce rate limits
       },
     );
   });
+
+  group('Auto-OAuth WebView & Loopback Callback Helpers', () {
+    test(
+      'detects loopback OAuth callbacks and extracts Claude auth code#state',
+      () {
+        expect(
+          BrowserHelper.isLoopbackOAuthCallbackUrl(
+            'http://127.0.0.1:1455/auth/callback?code=abc123&state=xyz',
+          ),
+          isTrue,
+        );
+        expect(
+          BrowserHelper.isLoopbackOAuthCallbackUrl(
+            'http://localhost:40123/oauth2callback?code=c1&state=s1',
+          ),
+          isTrue,
+        );
+        expect(
+          BrowserHelper.isLoopbackOAuthCallbackUrl(
+            'https://example.com/callback?code=abc',
+          ),
+          isFalse,
+        );
+        expect(
+          BrowserHelper.extractClaudeOAuthCode(
+            'https://platform.claude.com/oauth/code/callback?code=AbCdEfGh12345678&state=State999',
+          ),
+          'AbCdEfGh12345678#State999',
+        );
+        expect(
+          BrowserHelper.extractClaudeOAuthCode(
+            'https://claude.ai/oauth/done',
+            pageText: 'Paste this code: AuthCode1234567890_ab#StateToken9876',
+          ),
+          'AuthCode1234567890_ab#StateToken9876',
+        );
+        final errJob = CliAgentsService.parseCliJobJson({
+          'success': false,
+          'error': 'Rootfs missing glibc',
+        });
+        expect(errJob.error, 'Rootfs missing glibc');
+        expect(errJob.exitCode, 1);
+      },
+    );
+  });
 }
