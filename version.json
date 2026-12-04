@@ -1,16 +1,16 @@
 {
-  "version_code": 14,
-  "version_name": "2.3.0",
+  "version_code": 15,
+  "version_name": "2.4.0",
   "min_supported_version_code": 1,
   "changelog": [
-    "Auto-OAuth WebView & Loopback Interception: Seamless 1-tap sign-in for Claude Code, OpenCode (200+ providers), Codex, and AGY Hub with automatic localhost callback forwarding and Claude code#state auto-submission",
-    "Real CLI Bridge Auto-Activation & Error Diagnostics: Automatically enables and restarts the Go IDE Bridge with required CLI flags and surfaces actionable setup errors when Termux rootfs is absent",
-    "Guided Bootstrap & Startup Gate + Lifecycle OAuth Sync: Resuming from external Chrome Google Sign-In automatically syncs authenticated sessions"
+    "Full CLI Event Streaming in Chat: Live Thinking accordions, tool execution activity logs (Bash, Edit, Read, Exec, FileChange), TodoWrite plan tracker sync, and real-time workspace diff File Cards for Claude Code, OpenCode SSE, and Codex WebSocket",
+    "True CLI Session Abort / Stop: Tapping Stop in Chat now interrupts active Claude, OpenCode, or Codex CLI runs cleanly on the Go Bridge",
+    "Includes Guided Bootstrap & Startup Gate plus Auto-OAuth WebView localhost/code#state interception"
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 14,
-    "version_name": "2.3.0",
+    "version_code": 15,
+    "version_name": "2.4.0",
     "changelog": []
   }
 }

@@ -1,7 +1,7 @@
 name: codepulse_studio
 description: CodePulse - Autonomous Multi-Provider AI Coding IDE & Agent Runtime.
 publish_to: "none"
-version: 2.3.0+14
+version: 2.4.0+15
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

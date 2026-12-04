@@ -717,4 +717,64 @@ description: Validate HTTP inputs and enforce rate limits
       },
     );
   });
+
+  group('CliStreamParser & Rich CLI Chat Events', () {
+    test(
+      'extracts thinking, tool_use, TodoWrite plans, text, and tool_result',
+      () {
+        final updates = CliStreamParser.parseClaudeLine({
+          'type': 'assistant',
+          'message': {
+            'role': 'assistant',
+            'content': [
+              {
+                'type': 'thinking',
+                'thinking': 'Checking index.html layout first.',
+              },
+              {
+                'type': 'tool_use',
+                'name': 'Edit',
+                'input': {'file_path': '/ws/proj/lib/main.dart'},
+              },
+              {
+                'type': 'tool_use',
+                'name': 'TodoWrite',
+                'input': {
+                  'todos': [
+                    {'content': 'Add dark mode', 'status': 'completed'},
+                    {'content': 'Run verify', 'status': 'in_progress'},
+                  ],
+                },
+              },
+              {'type': 'text', 'text': 'Updated layout cleanly.'},
+            ],
+          },
+        }, projectRoot: '/ws/proj');
+
+        expect(updates.length, 4);
+        expect(updates[0].thinking, contains('Checking index.html'));
+        expect(updates[1].toolTitle, 'Claude · Edit');
+        expect(updates[1].touchedFile, 'lib/main.dart');
+        expect(updates[2].todos?.length, 2);
+        expect(updates[2].todos?.first.status, TodoStatus.completed);
+        expect(updates[3].text, 'Updated layout cleanly.');
+
+        final results = CliStreamParser.parseClaudeLine({
+          'type': 'user',
+          'message': {
+            'role': 'user',
+            'content': [
+              {
+                'type': 'tool_result',
+                'is_error': false,
+                'content': 'Saved lib/main.dart',
+              },
+            ],
+          },
+        });
+        expect(results.single.toolCategory, 'VERIFY');
+        expect(results.single.isError, isFalse);
+      },
+    );
+  });
 }

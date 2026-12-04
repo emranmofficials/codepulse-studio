@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import '../models/agent_models.dart';
 import 'network_inspector.dart';
 
 enum CliAgentKind {
@@ -80,6 +81,175 @@ class BrowserRouteArgs {
   final String? claudeLoginId;
   final String? openCodeProviderId;
   final int openCodeMethodIndex;
+}
+
+class CliStreamUpdate {
+  const CliStreamUpdate({
+    this.text,
+    this.thinking,
+    this.phase,
+    this.toolCategory,
+    this.toolTitle,
+    this.toolDetail,
+    this.isError = false,
+    this.touchedFile,
+    this.streamingFile,
+    this.todos,
+  });
+
+  final String? text;
+  final String? thinking;
+  final String? phase;
+  final String? toolCategory;
+  final String? toolTitle;
+  final String? toolDetail;
+  final bool isError;
+  final String? touchedFile;
+  final String? streamingFile;
+  final List<PlanTodo>? todos;
+}
+
+class CliPromptResult {
+  const CliPromptResult({
+    required this.text,
+    this.thinking = '',
+    this.touchedFiles = const [],
+  });
+
+  final String text;
+  final String thinking;
+  final List<String> touchedFiles;
+}
+
+/// Pure helpers for parsing Claude NDJSON, OpenCode SSE, and Codex RPC streams.
+class CliStreamParser {
+  const CliStreamParser._();
+
+  static List<CliStreamUpdate> parseClaudeLine(
+    Map<String, Object?> data, {
+    String? projectRoot,
+  }) {
+    final updates = <CliStreamUpdate>[];
+    final dtype = data['type'] as String?;
+    if (dtype == 'assistant' && data['message'] is Map) {
+      final msg = Map<String, Object?>.from(data['message'] as Map);
+      final content = msg['content'];
+      if (content is List) {
+        for (final item in content) {
+          if (item is! Map) continue;
+          final block = Map<String, Object?>.from(item);
+          final btype = block['type'] as String?;
+          if (btype == 'thinking') {
+            final t = (block['thinking'] as String?) ?? '';
+            if (t.isNotEmpty) {
+              updates.add(CliStreamUpdate(thinking: t, phase: 'Thinking…'));
+            }
+          } else if (btype == 'tool_use') {
+            final name = (block['name'] as String?) ?? 'Tool';
+            final input = block['input'] is Map
+                ? Map<String, Object?>.from(block['input'] as Map)
+                : const <String, Object?>{};
+            final rel = _extractFileRef(input, projectRoot: projectRoot);
+            final detail =
+                (input['command'] as String?) ??
+                rel ??
+                (input['pattern'] as String?) ??
+                jsonEncode(input);
+            List<PlanTodo>? todos;
+            if (name == 'TodoWrite' && input['todos'] is List) {
+              todos = _parseTodoList(input['todos'] as List);
+            }
+            updates.add(
+              CliStreamUpdate(
+                phase: 'Running $name…',
+                toolCategory: 'TOOL',
+                toolTitle: 'Claude · $name',
+                toolDetail: _clip(detail, 220),
+                touchedFile: rel,
+                streamingFile: rel,
+                todos: todos,
+              ),
+            );
+          } else if (btype == 'text') {
+            final t = (block['text'] as String?) ?? '';
+            if (t.isNotEmpty) {
+              updates.add(CliStreamUpdate(text: t, phase: 'Writing response…'));
+            }
+          }
+        }
+      }
+    } else if (dtype == 'user' && data['message'] is Map) {
+      final msg = Map<String, Object?>.from(data['message'] as Map);
+      final content = msg['content'];
+      if (content is List) {
+        for (final item in content) {
+          if (item is! Map) continue;
+          final block = Map<String, Object?>.from(item);
+          if (block['type'] == 'tool_result') {
+            final isErr = block['is_error'] == true;
+            final rawContent = block['content'];
+            final preview = rawContent is String
+                ? rawContent
+                : jsonEncode(rawContent ?? '');
+            updates.add(
+              CliStreamUpdate(
+                toolCategory: isErr ? 'ERROR' : 'VERIFY',
+                toolTitle: isErr ? 'Tool failed' : 'Tool completed',
+                toolDetail: _clip(preview, 200),
+                isError: isErr,
+              ),
+            );
+          }
+        }
+      }
+    }
+    return updates;
+  }
+
+  static List<PlanTodo> _parseTodoList(List<dynamic> raw) {
+    final out = <PlanTodo>[];
+    for (var i = 0; i < raw.length; i++) {
+      final item = raw[i];
+      if (item is! Map) continue;
+      final map = Map<String, Object?>.from(item);
+      final title =
+          (map['content'] as String?) ?? (map['title'] as String?) ?? '';
+      if (title.trim().isEmpty) continue;
+      final st = switch ((map['status'] as String?) ?? '') {
+        'completed' => TodoStatus.completed,
+        'in_progress' || 'inProgress' => TodoStatus.inProgress,
+        'blocked' => TodoStatus.blocked,
+        _ => TodoStatus.pending,
+      };
+      out.add(PlanTodo(id: '${i + 1}', title: title.trim(), status: st));
+    }
+    return out;
+  }
+
+  static String? _extractFileRef(
+    Map<String, Object?> input, {
+    String? projectRoot,
+  }) {
+    final raw =
+        (input['file_path'] as String?) ??
+        (input['path'] as String?) ??
+        (input['target_file'] as String?) ??
+        '';
+    if (raw.trim().isEmpty) return null;
+    var p = raw.trim();
+    if (projectRoot != null && projectRoot.isNotEmpty) {
+      final normalizedRoot = projectRoot.endsWith('/')
+          ? projectRoot
+          : '$projectRoot/';
+      if (p.startsWith(normalizedRoot)) {
+        p = p.substring(normalizedRoot.length);
+      }
+    }
+    return p;
+  }
+
+  static String _clip(String text, int max) =>
+      text.length <= max ? text : '${text.substring(0, max)}…';
 }
 
 class CliInstallJob {
@@ -832,13 +1002,14 @@ class CliAgentsService {
 
   // ---- Chat Execution through CLI Backends ----
 
-  Future<String> sendClaudePrompt({
+  Future<CliPromptResult> sendClaudePrompt({
     required String baseUrl,
     required String? headerName,
     required String cwd,
     required String prompt,
     String? sessionId,
-    void Function(String partial)? onPartial,
+    void Function(CliStreamUpdate update)? onUpdate,
+    void Function(Future<void> Function() stop)? onRegisterStop,
   }) async {
     final sid = (sessionId != null && sessionId.isNotEmpty)
         ? sessionId
@@ -851,8 +1022,35 @@ class CliAgentsService {
       if (headerName != null && headerName.isNotEmpty) headerName: 'true',
     };
     final ws = await WebSocket.connect(uri.toString(), headers: headers);
-    final completer = Completer<String>();
+    final completer = Completer<CliPromptResult>();
     final buffer = StringBuffer();
+    final thinkingBuf = StringBuffer();
+    final touched = <String>{};
+    var cancelled = false;
+
+    onRegisterStop?.call(() async {
+      cancelled = true;
+      try {
+        ws.add(jsonEncode({'type': 'bridge_kill'}));
+      } catch (_) {}
+      try {
+        await _requestJson(
+          'POST',
+          '$baseUrl/api/claude/sessions/$sid/kill',
+          headerName: headerName,
+          timeout: const Duration(seconds: 5),
+        );
+      } catch (_) {}
+      if (!completer.isCompleted) {
+        completer.complete(
+          CliPromptResult(
+            text: buffer.isEmpty ? 'Stopped by user.' : buffer.toString(),
+            thinking: thinkingBuf.toString(),
+            touchedFiles: touched.toList(),
+          ),
+        );
+      }
+    });
 
     final sub = ws.listen(
       (raw) {
@@ -860,7 +1058,7 @@ class CliAgentsService {
           final frame = jsonDecode(raw.toString());
           if (frame is! Map) return;
           if (frame['type'] == 'error') {
-            if (!completer.isCompleted) {
+            if (!completer.isCompleted && !cancelled) {
               completer.completeError(
                 Exception((frame['error'] as String?) ?? 'Claude CLI error'),
               );
@@ -870,26 +1068,41 @@ class CliAgentsService {
           if (frame['type'] == 'line' && frame['data'] is Map) {
             final data = Map<String, Object?>.from(frame['data'] as Map);
             final dtype = data['type'] as String?;
-            if (dtype == 'assistant' && data['message'] is Map) {
-              final msg = Map<String, Object?>.from(data['message'] as Map);
-              final content = msg['content'];
-              if (content is List) {
-                for (final block in content) {
-                  if (block is Map && block['type'] == 'text') {
-                    final t = (block['text'] as String?) ?? '';
-                    if (t.isNotEmpty) {
-                      buffer.clear();
-                      buffer.write(t);
-                      onPartial?.call(buffer.toString());
-                    }
-                  }
-                }
+            final updates = CliStreamParser.parseClaudeLine(
+              data,
+              projectRoot: cwd,
+            );
+            for (final u in updates) {
+              if (u.thinking != null) {
+                if (thinkingBuf.isNotEmpty) thinkingBuf.write('\n\n');
+                thinkingBuf.write(u.thinking);
+                onUpdate?.call(
+                  CliStreamUpdate(
+                    thinking: thinkingBuf.toString(),
+                    phase: u.phase,
+                  ),
+                );
               }
-            } else if (dtype == 'result') {
+              if (u.touchedFile != null) {
+                touched.add(u.touchedFile!);
+              }
+              if (u.text != null) {
+                buffer.clear();
+                buffer.write(u.text);
+              }
+              if (u.thinking == null) {
+                onUpdate?.call(u);
+              }
+            }
+            if (dtype == 'result') {
               final resText = (data['result'] as String?) ?? buffer.toString();
               if (!completer.isCompleted) {
                 completer.complete(
-                  resText.isEmpty ? '(Claude turn completed)' : resText,
+                  CliPromptResult(
+                    text: resText.isEmpty ? '(Claude turn completed)' : resText,
+                    thinking: thinkingBuf.toString(),
+                    touchedFiles: touched.toList(),
+                  ),
                 );
               }
             }
@@ -897,14 +1110,18 @@ class CliAgentsService {
         } catch (_) {}
       },
       onError: (Object e) {
-        if (!completer.isCompleted) completer.completeError(e);
+        if (!completer.isCompleted && !cancelled) completer.completeError(e);
       },
       onDone: () {
         if (!completer.isCompleted) {
           completer.complete(
-            buffer.isEmpty
-                ? 'Claude session closed before returning output.'
-                : buffer.toString(),
+            CliPromptResult(
+              text: buffer.isEmpty
+                  ? 'Claude session closed before returning output.'
+                  : buffer.toString(),
+              thinking: thinkingBuf.toString(),
+              touchedFiles: touched.toList(),
+            ),
           );
         }
       },
@@ -924,17 +1141,20 @@ class CliAgentsService {
     ws.add(jsonEncode(userMsg));
 
     try {
-      return await completer.future.timeout(const Duration(minutes: 4));
+      return await completer.future.timeout(const Duration(minutes: 6));
     } finally {
       await sub.cancel();
       await ws.close();
     }
   }
 
-  Future<String> sendOpenCodePrompt({
+  Future<CliPromptResult> sendOpenCodePrompt({
     required String baseUrl,
     required String? headerName,
+    required String cwd,
     required String prompt,
+    void Function(CliStreamUpdate update)? onUpdate,
+    void Function(Future<void> Function() stop)? onRegisterStop,
   }) async {
     final created = await _requestJson(
       'POST',
@@ -948,39 +1168,182 @@ class CliAgentsService {
         (created['error'] as String?) ?? 'Could not create OpenCode session (ensure OpenCode daemon is started).',
       );
     }
-    final res = await _requestJson(
-      'POST',
-      '$baseUrl/api/opencode/x/session/$sid/message',
-      headerName: headerName,
-      body: {
-        'parts': [
-          {'type': 'text', 'text': prompt},
-        ],
-      },
-      timeout: const Duration(minutes: 4),
-    );
-    if (res['error'] != null) {
-      throw Exception(res['error'].toString());
+
+    final textBuf = StringBuffer();
+    final thinkingBuf = StringBuffer();
+    final touched = <String>{};
+    var cancelled = false;
+
+    onRegisterStop?.call(() async {
+      cancelled = true;
+      try {
+        await _requestJson(
+          'POST',
+          '$baseUrl/api/opencode/x/session/$sid/abort',
+          headerName: headerName,
+          timeout: const Duration(seconds: 5),
+        );
+      } catch (_) {}
+    });
+
+    // Subscribe to OpenCode live SSE stream while the synchronous message runs.
+    final sseClient = HttpClient();
+    StreamSubscription<String>? sseSub;
+    try {
+      final sseReq = await sseClient
+          .getUrl(Uri.parse('$baseUrl/api/opencode/x/event'))
+          .timeout(const Duration(seconds: 6));
+      if (headerName != null && headerName.trim().isNotEmpty) {
+        sseReq.headers.set(headerName.trim(), 'true');
+      }
+      sseReq.headers.set('Accept', 'text/event-stream');
+      final sseResp = await sseReq.close().timeout(const Duration(seconds: 6));
+      sseSub = sseResp
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .listen((line) {
+            if (!line.startsWith('data:')) return;
+            final payload = line.substring(5).trim();
+            if (payload.isEmpty) return;
+            try {
+              final ev = jsonDecode(payload);
+              if (ev is! Map) return;
+              final props = ev['properties'] is Map
+                  ? Map<String, Object?>.from(ev['properties'] as Map)
+                  : const <String, Object?>{};
+              final part = props['part'] is Map
+                  ? Map<String, Object?>.from(props['part'] as Map)
+                  : props;
+              final eventSid =
+                  (props['sessionID'] as String?) ??
+                  (part['sessionID'] as String?) ??
+                  '';
+              if (eventSid.isNotEmpty && eventSid != sid) return;
+
+              final ptype = (part['type'] as String?) ?? '';
+              if (ptype == 'reasoning' || ptype == 'thinking') {
+                final t =
+                    (props['delta'] as String?) ??
+                    (part['text'] as String?) ??
+                    '';
+                if (t.isNotEmpty) {
+                  thinkingBuf.write(t);
+                  onUpdate?.call(
+                    CliStreamUpdate(
+                      thinking: thinkingBuf.toString(),
+                      phase: 'Thinking…',
+                    ),
+                  );
+                }
+              } else if (ptype == 'text') {
+                final delta = props['delta'] as String?;
+                final full = part['text'] as String?;
+                if (delta != null && delta.isNotEmpty) {
+                  textBuf.write(delta);
+                } else if (full != null && full.isNotEmpty) {
+                  textBuf.clear();
+                  textBuf.write(full);
+                }
+                if (textBuf.isNotEmpty) {
+                  onUpdate?.call(
+                    CliStreamUpdate(
+                      text: textBuf.toString(),
+                      phase: 'Writing response…',
+                    ),
+                  );
+                }
+              } else if (ptype == 'tool' || ptype == 'tool-invocation') {
+                final tool = (part['tool'] as String?) ?? 'Tool';
+                final stateMap = part['state'] is Map
+                    ? Map<String, Object?>.from(part['state'] as Map)
+                    : const <String, Object?>{};
+                final input = stateMap['input'] is Map
+                    ? Map<String, Object?>.from(stateMap['input'] as Map)
+                    : const <String, Object?>{};
+                final fileRef = CliStreamParser._extractFileRef(
+                  input,
+                  projectRoot: cwd,
+                );
+                if (fileRef != null) touched.add(fileRef);
+                final detail =
+                    (input['command'] as String?) ??
+                    fileRef ??
+                    (stateMap['title'] as String?) ??
+                    tool;
+                onUpdate?.call(
+                  CliStreamUpdate(
+                    phase: 'Running $tool…',
+                    toolCategory: 'TOOL',
+                    toolTitle: 'OpenCode · $tool',
+                    toolDetail: CliStreamParser._clip(detail, 220),
+                    touchedFile: fileRef,
+                    streamingFile: fileRef,
+                  ),
+                );
+              }
+            } catch (_) {}
+          });
+    } catch (_) {
+      // Fallback gracefully to synchronous response below if SSE couldn't open.
     }
-    final parts = res['parts'];
-    if (parts is List) {
-      final texts = <String>[];
-      for (final item in parts) {
-        if (item is Map && item['type'] == 'text') {
-          final t = (item['text'] as String?) ?? '';
-          if (t.isNotEmpty) texts.add(t);
+
+    try {
+      final res = await _requestJson(
+        'POST',
+        '$baseUrl/api/opencode/x/session/$sid/message',
+        headerName: headerName,
+        body: {
+          'parts': [
+            {'type': 'text', 'text': prompt},
+          ],
+        },
+        timeout: const Duration(minutes: 6),
+      );
+      if (cancelled) {
+        return CliPromptResult(
+          text: textBuf.isEmpty ? 'Stopped by user.' : textBuf.toString(),
+          thinking: thinkingBuf.toString(),
+          touchedFiles: touched.toList(),
+        );
+      }
+      if (res['error'] != null) {
+        throw Exception(res['error'].toString());
+      }
+      final parts = res['parts'];
+      if (parts is List) {
+        final texts = <String>[];
+        for (final item in parts) {
+          if (item is Map && item['type'] == 'text') {
+            final t = (item['text'] as String?) ?? '';
+            if (t.isNotEmpty) texts.add(t);
+          }
+        }
+        if (texts.isNotEmpty) {
+          return CliPromptResult(
+            text: texts.join('\n'),
+            thinking: thinkingBuf.toString(),
+            touchedFiles: touched.toList(),
+          );
         }
       }
-      if (texts.isNotEmpty) return texts.join('\n');
+      return CliPromptResult(
+        text: textBuf.isNotEmpty ? textBuf.toString() : jsonEncode(res),
+        thinking: thinkingBuf.toString(),
+        touchedFiles: touched.toList(),
+      );
+    } finally {
+      await sseSub?.cancel();
+      sseClient.close(force: true);
     }
-    return jsonEncode(res);
   }
 
-  Future<String> sendCodexPrompt({
+  Future<CliPromptResult> sendCodexPrompt({
     required String baseUrl,
     required String? headerName,
     required String cwd,
     required String prompt,
+    void Function(CliStreamUpdate update)? onUpdate,
+    void Function(Future<void> Function() stop)? onRegisterStop,
   }) async {
     final wsBase = baseUrl.replaceFirst('http://', 'ws://');
     final wsUri = '$wsBase/api/codex/ws?since=0';
@@ -988,9 +1351,32 @@ class CliAgentsService {
       if (headerName != null && headerName.isNotEmpty) headerName: 'true',
     };
     final ws = await WebSocket.connect(wsUri, headers: headers);
-    final completer = Completer<String>();
+    final completer = Completer<CliPromptResult>();
     final buffer = StringBuffer();
+    final thinkingBuf = StringBuffer();
+    final touched = <String>{};
     String? threadId;
+    var cancelled = false;
+
+    onRegisterStop?.call(() async {
+      cancelled = true;
+      if (threadId != null && threadId!.isNotEmpty) {
+        try {
+          await codexRpc(baseUrl, headerName, 'turn/interrupt', {
+            'threadId': threadId,
+          });
+        } catch (_) {}
+      }
+      if (!completer.isCompleted) {
+        completer.complete(
+          CliPromptResult(
+            text: buffer.isEmpty ? 'Stopped by user.' : buffer.toString(),
+            thinking: thinkingBuf.toString(),
+            touchedFiles: touched.toList(),
+          ),
+        );
+      }
+    });
 
     final sub = ws.listen(
       (raw) {
@@ -1009,17 +1395,85 @@ class CliAgentsService {
           if (method == 'item/agentMessage/delta') {
             final delta = (params['delta'] as String?) ?? '';
             buffer.write(delta);
+            onUpdate?.call(
+              CliStreamUpdate(
+                text: buffer.toString(),
+                phase: 'Writing response…',
+              ),
+            );
+          } else if (method == 'item/reasoning/summaryTextDelta' ||
+              method == 'item/reasoning/textDelta') {
+            final delta = (params['delta'] as String?) ?? '';
+            if (delta.isNotEmpty) {
+              thinkingBuf.write(delta);
+              onUpdate?.call(
+                CliStreamUpdate(
+                  thinking: thinkingBuf.toString(),
+                  phase: 'Thinking…',
+                ),
+              );
+            }
+          } else if (method == 'item/started' || method == 'item/completed') {
+            final item = params['item'] is Map
+                ? Map<String, Object?>.from(params['item'] as Map)
+                : const <String, Object?>{};
+            final itype = (item['type'] as String?) ?? '';
+            if (itype == 'commandExecution') {
+              final cmd = (item['command'] as String?) ?? 'command';
+              onUpdate?.call(
+                CliStreamUpdate(
+                  phase: method == 'item/started'
+                      ? 'Running command…'
+                      : 'Command finished',
+                  toolCategory: method == 'item/started' ? 'TOOL' : 'VERIFY',
+                  toolTitle: 'Codex · Exec',
+                  toolDetail: CliStreamParser._clip(cmd, 200),
+                ),
+              );
+            } else if (itype == 'fileChange') {
+              final changes = item['changes'];
+              String? firstFile;
+              if (changes is List) {
+                for (final ch in changes) {
+                  if (ch is Map && ch['path'] is String) {
+                    var p = (ch['path'] as String).trim();
+                    final norm = cwd.endsWith('/') ? cwd : '$cwd/';
+                    if (p.startsWith(norm)) p = p.substring(norm.length);
+                    if (p.isNotEmpty) {
+                      touched.add(p);
+                      firstFile ??= p;
+                    }
+                  }
+                }
+              }
+              onUpdate?.call(
+                CliStreamUpdate(
+                  phase: 'Editing ${firstFile ?? "files"}…',
+                  toolCategory: 'TOOL',
+                  toolTitle: 'Codex · FileChange',
+                  toolDetail: firstFile ?? 'Workspace edit',
+                  touchedFile: firstFile,
+                  streamingFile: firstFile,
+                ),
+              );
+            }
           } else if (method == 'turn/completed') {
             if (!completer.isCompleted) {
               completer.complete(
-                buffer.isEmpty ? '(Codex turn completed)' : buffer.toString(),
+                CliPromptResult(
+                  text: buffer.isEmpty
+                      ? '(Codex turn completed)'
+                      : buffer.toString(),
+                  thinking: thinkingBuf.toString(),
+                  touchedFiles: touched.toList(),
+                ),
               );
             }
           }
         } catch (_) {}
       },
       onError: (Object e) {
-        if (!completer.isCompleted) completer.completeError(e);
+        if (!completer.isCompleted && !cancelled) completer.completeError(e);
       },
     );
 
@@ -1037,7 +1491,7 @@ class CliAgentsService {
           ? Map<String, Object?>.from(resObj['thread'] as Map)
           : const <String, Object?>{};
       threadId = threadObj['id'] as String?;
-      if (threadId == null || threadId.isEmpty) {
+      if (threadId == null || threadId!.isEmpty) {
         throw Exception(
           (started['error']?.toString()) ??
               'Could not start Codex thread (ensure Codex daemon is running).',
@@ -1054,7 +1508,7 @@ class CliAgentsService {
         throw Exception(turnRes['error'].toString());
       }
 
-      return await completer.future.timeout(const Duration(minutes: 4));
+      return await completer.future.timeout(const Duration(minutes: 6));
     } finally {
       await sub.cancel();
       await ws.close();

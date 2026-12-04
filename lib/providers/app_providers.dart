@@ -1201,6 +1201,7 @@ class AgentSessionState {
 class AgentSessionNotifier extends Notifier<AgentSessionState> {
   bool _cancelRequested = false;
   Completer<bool>? _approvalCompleter;
+  Future<void> Function()? _activeCliStopper;
 
   @override
   AgentSessionState build() => const AgentSessionState();
@@ -1208,6 +1209,7 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
   DatabaseService get _db => ref.read(databaseServiceProvider);
   CredentialVault get _vault => ref.read(credentialVaultProvider);
   AgentRuntime get _runtime => ref.read(agentRuntimeProvider);
+  SandboxedFileSystem get _fs => ref.read(sandboxedFsProvider);
 
   Future<void> loadSession(String sessionId) async {
     final sessions = await _db.loadSessions();
@@ -1236,6 +1238,11 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     _cancelRequested = true;
     _approvalCompleter?.complete(false);
     _approvalCompleter = null;
+    final stopper = _activeCliStopper;
+    _activeCliStopper = null;
+    if (stopper != null) {
+      unawaited(stopper());
+    }
   }
 
   void resolveApproval(bool approved) {
@@ -1440,6 +1447,104 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     }
   }
 
+  Future<Map<String, String>> _snapshotWorkspaceFiles(
+    String projectRoot,
+  ) async {
+    final out = <String, String>{};
+    try {
+      final files = await _fs.listAllFiles(projectRoot);
+      for (final rel in files.take(120)) {
+        if (rel.startsWith('.codepulse/') ||
+            rel.startsWith('.git/') ||
+            rel.startsWith('node_modules/')) {
+          continue;
+        }
+        try {
+          final text = await _fs.readFile(projectRoot, rel);
+          if (text.length <= 250000) out[rel] = text;
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  Future<List<FileCardAction>> _buildCliFileCards(
+    String projectRoot,
+    Map<String, String> before,
+  ) async {
+    final after = await _snapshotWorkspaceFiles(projectRoot);
+    final cards = <FileCardAction>[];
+    for (final entry in after.entries) {
+      final prev = before[entry.key];
+      if (prev == entry.value) continue;
+      final diffInfo = SurgicalEditEngine.buildUnifiedDiff(
+        before: prev ?? '',
+        after: entry.value,
+        filePath: entry.key,
+      );
+      cards.add(
+        FileCardAction(
+          relativePath: entry.key,
+          operation: prev == null ? 'Created' : 'Edited',
+          addedLines: diffInfo.added,
+          removedLines: diffInfo.removed,
+          unifiedDiff: diffInfo.diff,
+        ),
+      );
+      if (cards.length >= 12) break;
+    }
+    return cards;
+  }
+
+  void _applyCliStreamUpdate(String assistantId, CliStreamUpdate u) {
+    final touched = List<String>.from(state.telemetry.touchedFiles);
+    if (u.touchedFile != null &&
+        u.touchedFile!.isNotEmpty &&
+        !touched.contains(u.touchedFile)) {
+      touched.add(u.touchedFile!);
+    }
+    final steps = List<String>.from(state.telemetry.recentSteps);
+    if (u.toolTitle != null && u.toolTitle!.isNotEmpty) {
+      final stepLabel = u.toolDetail != null && u.toolDetail!.isNotEmpty
+          ? '${u.toolTitle}: ${u.toolDetail}'
+          : u.toolTitle!;
+      steps.add(stepLabel);
+      if (steps.length > 20) steps.removeAt(0);
+      addActivityLog(
+        ActivityLogEntry(
+          id: _uuid.v4(),
+          timestamp: DateTime.now(),
+          category: u.toolCategory ?? 'TOOL',
+          title: u.toolTitle!,
+          detail: u.toolDetail ?? '',
+          isError: u.isError,
+        ),
+      );
+    }
+
+    state = state.copyWith(
+      todos: u.todos ?? state.todos,
+      messages: (u.text == null && u.thinking == null)
+          ? state.messages
+          : state.messages
+                .map(
+                  (m) => m.id == assistantId
+                      ? m.copyWith(
+                          content: u.text ?? m.content,
+                          thinking: u.thinking ?? m.thinking,
+                        )
+                      : m,
+                )
+                .toList(),
+      telemetry: state.telemetry.copyWith(
+        phase: u.phase ?? state.telemetry.phase,
+        touchedFiles: touched,
+        recentSteps: steps,
+        streamingFile: u.streamingFile ?? state.telemetry.streamingFile,
+      ),
+    );
+  }
+
   Future<void> _runViaCliAgent({
     required CliAgentKind agent,
     required String projectId,
@@ -1449,10 +1554,14 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
     required DateTime assistantCreatedAt,
     required String prompt,
   }) async {
+    _cancelRequested = false;
     state = state.copyWith(
       telemetry: state.telemetry.copyWith(
         isRunning: true,
         phase: 'Running ${agent.title}…',
+        touchedFiles: const [],
+        recentSteps: const [],
+        clearStreamingFile: true,
       ),
     );
     addActivityLog(
@@ -1465,6 +1574,9 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
       ),
     );
 
+    final beforeSnapshot = await _snapshotWorkspaceFiles(projectRoot);
+    final liveThinking = StringBuffer();
+
     try {
       final engine = await ref
           .read(cliAgentsProvider.notifier)
@@ -1476,40 +1588,44 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
       }
 
       final svc = ref.read(cliAgentsServiceProvider);
-      late final String reply;
+      void handleUpdate(CliStreamUpdate u) {
+        if (u.thinking != null && u.thinking!.isNotEmpty) {
+          liveThinking.clear();
+          liveThinking.write(u.thinking);
+        }
+        _applyCliStreamUpdate(assistantId, u);
+      }
+
+      late final CliPromptResult res;
       switch (agent) {
         case CliAgentKind.claude:
-          reply = await svc.sendClaudePrompt(
+          res = await svc.sendClaudePrompt(
             baseUrl: engine.baseUrl,
             headerName: engine.headerName,
             cwd: projectRoot,
             prompt: prompt,
-            onPartial: (partial) {
-              state = state.copyWith(
-                messages: state.messages
-                    .map(
-                      (m) => m.id == assistantId
-                          ? m.copyWith(content: partial)
-                          : m,
-                    )
-                    .toList(),
-              );
-            },
+            onUpdate: handleUpdate,
+            onRegisterStop: (stop) => _activeCliStopper = stop,
           );
         case CliAgentKind.opencode:
           await svc.startOpenCode(engine.baseUrl, engine.headerName);
-          reply = await svc.sendOpenCodePrompt(
-            baseUrl: engine.baseUrl,
-            headerName: engine.headerName,
-            prompt: prompt,
-          );
-        case CliAgentKind.codex:
-          await svc.startCodex(engine.baseUrl, engine.headerName);
-          reply = await svc.sendCodexPrompt(
+          res = await svc.sendOpenCodePrompt(
             baseUrl: engine.baseUrl,
             headerName: engine.headerName,
             cwd: projectRoot,
             prompt: prompt,
+            onUpdate: handleUpdate,
+            onRegisterStop: (stop) => _activeCliStopper = stop,
+          );
+        case CliAgentKind.codex:
+          await svc.startCodex(engine.baseUrl, engine.headerName);
+          res = await svc.sendCodexPrompt(
+            baseUrl: engine.baseUrl,
+            headerName: engine.headerName,
+            cwd: projectRoot,
+            prompt: prompt,
+            onUpdate: handleUpdate,
+            onRegisterStop: (stop) => _activeCliStopper = stop,
           );
         case CliAgentKind.agy:
           final status = await svc.fetchStatus(
@@ -1522,26 +1638,38 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
               'agy CLI is not installed yet. Open CLI Agents & OAuth Manager to install it inside Termux.',
             );
           }
-          reply =
-              'AGY Hub status verified (${status.version.isEmpty ? "installed" : status.version}). '
-              'Account: ${status.accountLabel.isEmpty ? "Not signed in — open CLI Agents Manager to log in" : status.accountLabel}.';
+          res = CliPromptResult(
+            text:
+                'AGY Hub status verified (${status.version.isEmpty ? "installed" : status.version}). '
+                'Account: ${status.accountLabel.isEmpty ? "Not signed in — open CLI Agents Manager to log in" : status.accountLabel}.',
+          );
         case CliAgentKind.api:
-          reply = '';
+          res = const CliPromptResult(text: '');
       }
 
+      final fileCards = await _buildCliFileCards(projectRoot, beforeSnapshot);
+      final thinkingText = res.thinking.isNotEmpty
+          ? res.thinking
+          : liveThinking.toString();
       final finalMsg = ChatMessage(
         id: assistantId,
         sessionId: sessionId,
         role: MessageRole.assistant,
-        content: reply.trim().isEmpty ? 'Done.' : reply,
+        content: res.text.trim().isEmpty ? 'Done.' : res.text,
         createdAt: assistantCreatedAt,
-        status: MessageStatus.done,
+        status: _cancelRequested ? MessageStatus.blocked : MessageStatus.done,
+        thinking: thinkingText.isEmpty ? null : thinkingText,
+        fileCards: fileCards,
       );
       state = state.copyWith(
         messages: state.messages
             .map((m) => m.id == assistantId ? finalMsg : m)
             .toList(),
-        telemetry: state.telemetry.copyWith(isRunning: false, phase: 'Idle'),
+        telemetry: state.telemetry.copyWith(
+          isRunning: false,
+          phase: _cancelRequested ? 'Stopped' : 'Idle',
+          clearStreamingFile: true,
+        ),
         clearPendingApproval: true,
       );
       await _db.upsertMessage(finalMsg);
@@ -1555,6 +1683,7 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
         content: 'CLI Agent (${agent.title}) failed: $errText',
         createdAt: assistantCreatedAt,
         status: MessageStatus.failed,
+        thinking: liveThinking.isEmpty ? null : liveThinking.toString(),
         errorDetail: errText,
       );
       addActivityLog(
@@ -1571,10 +1700,16 @@ class AgentSessionNotifier extends Notifier<AgentSessionState> {
         messages: state.messages
             .map((m) => m.id == assistantId ? errMsg : m)
             .toList(),
-        telemetry: state.telemetry.copyWith(isRunning: false, phase: 'Error'),
+        telemetry: state.telemetry.copyWith(
+          isRunning: false,
+          phase: 'Error',
+          clearStreamingFile: true,
+        ),
         clearPendingApproval: true,
       );
       await _db.upsertMessage(errMsg);
+    } finally {
+      _activeCliStopper = null;
     }
   }
 
