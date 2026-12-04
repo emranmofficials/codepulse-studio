@@ -2837,10 +2837,19 @@ class CliAgentsNotifier extends Notifier<CliAgentsState> {
               .where((k) => k.isCliBacked)
               .toSet();
 
+    final chosenAgent = CliAgentKind.fromId(activeId);
     state = state.copyWith(
-      activeAgent: CliAgentKind.fromId(activeId),
+      activeAgent: chosenAgent,
       enabledCliAgents: enabled.isEmpty ? {CliAgentKind.claude} : enabled,
     );
+    if (chosenAgent.isCliBacked) {
+      try {
+        final env = await ref.read(linuxEnvServiceProvider).getStatus();
+        if (env.installed) {
+          await ensureBridgeReady(requiredAgent: chosenAgent);
+        }
+      } catch (_) {}
+    }
     await refreshAll();
   }
 

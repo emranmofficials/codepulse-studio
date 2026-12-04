@@ -514,69 +514,81 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(height: 8),
                 for (final kind in CliAgentKind.values)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: InkWell(
-                      onTap: () => ref
-                          .read(cliAgentsProvider.notifier)
-                          .setActiveAgent(kind),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
+                  Builder(
+                    builder: (context) {
+                      final st = cliState.statusFor(kind);
+                      final badgeText = !kind.isCliBacked
+                          ? kind.badge
+                          : (st.loggedIn
+                                ? 'Ready'
+                                : (st.installed ? 'Sign In' : kind.badge));
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: InkWell(
+                          onTap: () => ref
+                              .read(cliAgentsProvider.notifier)
+                              .setActiveAgent(kind),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: activeAgent == kind
-                                ? scheme.primary
-                                : scheme.outlineVariant,
-                            width: activeAgent == kind ? 1.5 : 1.0,
-                          ),
-                          color: activeAgent == kind
-                              ? scheme.primaryContainer.withAlpha(45)
-                              : null,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              activeAgent == kind
-                                  ? Icons.radio_button_checked_rounded
-                                  : Icons.radio_button_off_rounded,
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: activeAgent == kind
+                                    ? scheme.primary
+                                    : scheme.outlineVariant,
+                                width: activeAgent == kind ? 1.5 : 1.0,
+                              ),
                               color: activeAgent == kind
-                                  ? scheme.primary
-                                  : scheme.onSurfaceVariant,
+                                  ? scheme.primaryContainer.withAlpha(45)
+                                  : null,
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                            child: Row(
+                              children: [
+                                Icon(
+                                  activeAgent == kind
+                                      ? Icons.radio_button_checked_rounded
+                                      : Icons.radio_button_off_rounded,
+                                  color: activeAgent == kind
+                                      ? scheme.primary
+                                      : scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: Text(
-                                          kind.title,
-                                          style: textTheme.titleSmall,
-                                        ),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              kind.title,
+                                              style: textTheme.titleSmall,
+                                            ),
+                                          ),
+                                          Chip(
+                                            label: Text(badgeText),
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                          ),
+                                        ],
                                       ),
-                                      Chip(
-                                        label: Text(kind.badge),
-                                        visualDensity: VisualDensity.compact,
+                                      Text(
+                                        kind.subtitle,
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
                                       ),
                                     ],
                                   ),
-                                  Text(
-                                    kind.subtitle,
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 if (activeAgent.isCliBacked) ...[
                   const SizedBox(height: 4),
@@ -584,11 +596,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     onPressed: () async {
                       await _finishOnboarding();
                       if (mounted) {
-                        appRouter.push(AppRoutes.cliAgents);
+                        appRouter.push(
+                          AppRoutes.cliAgents,
+                          extra: activeAgent.index.clamp(0, 3),
+                        );
                       }
                     },
                     icon: const Icon(Icons.login_rounded, size: 18),
-                    label: const Text('Install CLI & Sign In with OAuth'),
+                    label: Text('Install & Sign In (${activeAgent.title})'),
                   ),
                 ],
               ],

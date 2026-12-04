@@ -1,16 +1,16 @@
 {
-  "version_code": 15,
-  "version_name": "2.4.0",
+  "version_code": 16,
+  "version_name": "2.5.0",
   "min_supported_version_code": 1,
   "changelog": [
-    "Full CLI Event Streaming in Chat: Live Thinking accordions, tool execution activity logs (Bash, Edit, Read, Exec, FileChange), TodoWrite plan tracker sync, and real-time workspace diff File Cards for Claude Code, OpenCode SSE, and Codex WebSocket",
-    "True CLI Session Abort / Stop: Tapping Stop in Chat now interrupts active Claude, OpenCode, or Codex CLI runs cleanly on the Go Bridge",
-    "Includes Guided Bootstrap & Startup Gate plus Auto-OAuth WebView localhost/code#state interception"
+    "Unified Setup & Chat UX: Auto-warms Go IDE Bridge when Termux rootfs is ready, adds live readiness badges in Chat header/composer pill/welcome, 1-tap Install & Sign-In cards directly in Chat, and live streaming phase labels",
+    "Full CLI Event Streaming in Chat: Live Thinking accordions, tool activity logs, TodoWrite plan tracker sync, workspace diff File Cards, and true CLI session Stop/Kill for Claude, OpenCode, and Codex",
+    "Guided Bootstrap & Startup Gate + Auto-OAuth WebView: Intercepts localhost & Claude code#state callbacks automatically"
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 15,
-    "version_name": "2.4.0",
+    "version_code": 16,
+    "version_name": "2.5.0",
     "changelog": []
   }
 }

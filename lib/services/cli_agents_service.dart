@@ -1360,10 +1360,11 @@ class CliAgentsService {
 
     onRegisterStop?.call(() async {
       cancelled = true;
-      if (threadId != null && threadId!.isNotEmpty) {
+      final activeThread = threadId;
+      if (activeThread != null && activeThread.isNotEmpty) {
         try {
           await codexRpc(baseUrl, headerName, 'turn/interrupt', {
-            'threadId': threadId,
+            'threadId': activeThread,
           });
         } catch (_) {}
       }
@@ -1490,16 +1491,17 @@ class CliAgentsService {
       final threadObj = resObj['thread'] is Map
           ? Map<String, Object?>.from(resObj['thread'] as Map)
           : const <String, Object?>{};
-      threadId = threadObj['id'] as String?;
-      if (threadId == null || threadId!.isEmpty) {
+      final resolvedThread = threadObj['id'] as String?;
+      if (resolvedThread == null || resolvedThread.isEmpty) {
         throw Exception(
           (started['error']?.toString()) ??
               'Could not start Codex thread (ensure Codex daemon is running).',
         );
       }
+      threadId = resolvedThread;
 
       final turnRes = await codexRpc(baseUrl, headerName, 'turn/start', {
-        'threadId': threadId,
+        'threadId': resolvedThread,
         'input': [
           {'type': 'text', 'text': prompt},
         ],

@@ -291,9 +291,19 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
     final activeProvider = ref.watch(
       providersProvider.select((p) => p.activeProvider),
     );
-    final activeAgent = ref.watch(
-      cliAgentsProvider.select((c) => c.activeAgent),
+    final cliSlice = ref.watch(
+      cliAgentsProvider.select(
+        (c) => (
+          activeAgent: c.activeAgent,
+          engineRunning: c.engineStatus.running,
+          loading: c.loading,
+          activeStatus: c.statusFor(c.activeAgent),
+          statuses: c.statuses,
+        ),
+      ),
     );
+    final activeAgent = cliSlice.activeAgent;
+    final activeCliStatus = cliSlice.activeStatus;
     final messages = ref.watch(agentSessionProvider.select((s) => s.messages));
     final todos = ref.watch(agentSessionProvider.select((s) => s.todos));
     final mode = ref.watch(agentSessionProvider.select((s) => s.mode));
@@ -380,10 +390,27 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                       ? (activeProvider.selectedModel.isNotEmpty
                             ? activeProvider.selectedModel
                             : activeProvider.name)
-                      : '${activeAgent.title} · Tap to configure',
+                      : !envGate.installed
+                      ? '${activeAgent.title} · Setup Rootfs'
+                      : !cliSlice.engineRunning
+                      ? '${activeAgent.title} · Tap to Start Bridge'
+                      : !activeCliStatus.installed
+                      ? '${activeAgent.title} · Install CLI'
+                      : !activeCliStatus.loggedIn
+                      ? '${activeAgent.title} · Tap to Sign In'
+                      : '${activeAgent.title} · Ready (${activeCliStatus.accountLabel.isEmpty ? "Connected" : activeCliStatus.accountLabel})',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: pulse.monoStyle(context, color: scheme.primary),
+                  style: pulse.monoStyle(
+                    context,
+                    color:
+                        activeAgent == CliAgentKind.api ||
+                            (envGate.installed &&
+                                activeCliStatus.installed &&
+                                activeCliStatus.loggedIn)
+                        ? pulse.emeraldSuccess
+                        : scheme.primary,
+                  ),
                 ),
               ],
             ),
@@ -613,6 +640,65 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                   ],
                 ),
               ),
+            )
+          else if (activeAgent.isCliBacked &&
+              envGate.installed &&
+              cliSlice.engineRunning &&
+              !cliSlice.loading &&
+              (!activeCliStatus.installed || !activeCliStatus.loggedIn))
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(
+                      !activeCliStatus.installed
+                          ? Icons.download_for_offline_outlined
+                          : Icons.login_rounded,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            !activeCliStatus.installed
+                                ? '${activeAgent.title} is not installed yet'
+                                : 'Sign in to ${activeAgent.title}',
+                            style: textTheme.titleSmall,
+                          ),
+                          Text(
+                            !activeCliStatus.installed
+                                ? 'Install once inside Termux or switch to Direct API Engine.'
+                                : 'Complete OAuth or API key login to run prompts.',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton(
+                      onPressed: () => ref
+                          .read(cliAgentsProvider.notifier)
+                          .setActiveAgent(CliAgentKind.api),
+                      child: const Text('API'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => context.push(
+                        AppRoutes.cliAgents,
+                        extra: activeAgent.index.clamp(0, 3),
+                      ),
+                      child: Text(
+                        !activeCliStatus.installed ? 'Install' : 'Sign In',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
 
           if (pendingApproval != null)
@@ -667,11 +753,18 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
               ),
             ),
 
-          // Chat-first AntiGem message timeline
+          // Chat-first message timeline
           Expanded(
             child: messages.isEmpty
                 ? _EmptyAgentWelcome(
                     projectName: activeProject?.name ?? 'CodePulse',
+                    activeAgent: activeAgent,
+                    agentStatus: activeCliStatus,
+                    envInstalled: envGate.installed,
+                    onConfigureAgents: () => context.push(
+                      AppRoutes.cliAgents,
+                      extra: activeAgent.index.clamp(0, 3),
+                    ),
                     onQuickPrompt: (p) {
                       _promptCtrl.text = p;
                     },
@@ -684,6 +777,9 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                       final msg = messages[index];
                       return _AntiGemMessageRow(
                         message: msg,
+                        activePhase: msg.status == MessageStatus.running
+                            ? telemetry.phase
+                            : null,
                         retryController: _retryCtrl,
                         onRetrySend: (guidance) async {
                           final prompt = guidance.trim().isEmpty
@@ -859,6 +955,22 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                               value: k,
                               child: Row(
                                 children: [
+                                  Icon(
+                                    !k.isCliBacked
+                                        ? Icons.cloud_done_outlined
+                                        : (cliSlice.statuses[k]?.loggedIn ==
+                                                  true
+                                              ? Icons.check_circle_rounded
+                                              : Icons.terminal_rounded),
+                                    size: 16,
+                                    color:
+                                        !k.isCliBacked ||
+                                            cliSlice.statuses[k]?.loggedIn ==
+                                                true
+                                        ? pulse.emeraldSuccess
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 8),
                                   Expanded(child: Text(k.title)),
                                   if (k == activeAgent)
                                     Icon(
@@ -883,14 +995,21 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                activeAgent.isCliBacked
-                                    ? Icons.terminal_rounded
-                                    : Icons.cloud_outlined,
-                                size: 14,
-                                color: scheme.primary,
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color:
+                                      !activeAgent.isCliBacked ||
+                                          (envGate.installed &&
+                                              activeCliStatus.installed &&
+                                              activeCliStatus.loggedIn)
+                                      ? pulse.emeraldSuccess
+                                      : scheme.primary,
+                                ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: 6),
                               Text(
                                 activeAgent.id.toUpperCase(),
                                 style: textTheme.labelMedium?.copyWith(
@@ -942,10 +1061,18 @@ class _AgentScreenState extends ConsumerState<AgentScreen> {
 class _EmptyAgentWelcome extends StatelessWidget {
   const _EmptyAgentWelcome({
     required this.projectName,
+    required this.activeAgent,
+    required this.agentStatus,
+    required this.envInstalled,
+    required this.onConfigureAgents,
     required this.onQuickPrompt,
   });
 
   final String projectName;
+  final CliAgentKind activeAgent;
+  final CliAgentStatus agentStatus;
+  final bool envInstalled;
+  final VoidCallback onConfigureAgents;
   final void Function(String prompt) onQuickPrompt;
 
   @override
@@ -958,6 +1085,10 @@ class _EmptyAgentWelcome extends StatelessWidget {
       'Audit index.html, styles.css, and app.js for bugs',
       'Create an interactive kanban board with localStorage',
     ];
+
+    final isReady =
+        !activeAgent.isCliBacked ||
+        (envInstalled && agentStatus.installed && agentStatus.loggedIn);
 
     return Center(
       child: SingleChildScrollView(
@@ -982,7 +1113,22 @@ class _EmptyAgentWelcome extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 12),
+            if (activeAgent.isCliBacked)
+              ActionChip(
+                avatar: Icon(
+                  isReady ? Icons.verified_rounded : Icons.tune_rounded,
+                  size: 16,
+                  color: isReady ? pulse.emeraldSuccess : scheme.primary,
+                ),
+                label: Text(
+                  isReady
+                      ? '${activeAgent.title} · Ready'
+                      : '${activeAgent.title} · Manage Install & OAuth',
+                ),
+                onPressed: onConfigureAgents,
+              ),
+            const SizedBox(height: 18),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -1012,11 +1158,13 @@ class _EmptyAgentWelcome extends StatelessWidget {
 class _AntiGemMessageRow extends StatelessWidget {
   const _AntiGemMessageRow({
     required this.message,
+    this.activePhase,
     required this.retryController,
     required this.onRetrySend,
   });
 
   final ChatMessage message;
+  final String? activePhase;
   final TextEditingController retryController;
   final Future<void> Function(String guidance) onRetrySend;
 
@@ -1075,13 +1223,21 @@ class _AntiGemMessageRow extends StatelessWidget {
                 style: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
               ),
               const Spacer(),
-              if (message.status == MessageStatus.running)
+              if (message.status == MessageStatus.running) ...[
+                if (activePhase != null && activePhase!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(
+                      activePhase!,
+                      style: pulse.monoStyle(context, color: scheme.primary),
+                    ),
+                  ),
                 const SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
+                ),
+              ] else
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: 'Copy',
