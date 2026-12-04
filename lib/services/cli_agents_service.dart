@@ -99,12 +99,16 @@ class CliInstallJob {
 
   factory CliInstallJob.fromJson(Map<String, Object?>? json) {
     if (json == null) return const CliInstallJob();
+    final running = (json['running'] as bool?) ?? false;
+    final err = json['error'] as String?;
+    final rawExit = (json['exit_code'] as num?)?.toInt();
     return CliInstallJob(
       kind: (json['kind'] as String?) ?? '',
-      running: (json['running'] as bool?) ?? false,
-      exitCode: (json['exit_code'] as num?)?.toInt(),
+      running: running,
+      exitCode:
+          rawExit ?? (!running && err != null && err.isNotEmpty ? 1 : null),
       log: (json['log'] as String?) ?? '',
-      error: json['error'] as String?,
+      error: err,
     );
   }
 }
