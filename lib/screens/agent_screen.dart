@@ -14,7 +14,6 @@ import '../core/theme/app_theme.dart';
 import '../models/agent_models.dart';
 import '../providers/app_providers.dart';
 import '../services/cli_agents_service.dart';
-import '../services/linux_env_service.dart';
 import '../services/prompt_expander.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/codepulse_logo.dart';

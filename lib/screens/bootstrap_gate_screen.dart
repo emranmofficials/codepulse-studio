@@ -38,18 +38,16 @@ class _BootstrapGateScreenState extends ConsumerState<BootstrapGateScreen> {
   }
 
   Future<void> _pickLocalZip() async {
-    final res = await FilePicker.platform.pickFiles(
+    final pf = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
-      withData: false,
     );
-    if (res == null || res.files.isEmpty) return;
-    final path = res.files.single.path;
-    if (path == null || path.trim().isEmpty) return;
+    final path = pf?.path;
+    if (path == null || path.trim().isEmpty || !mounted) return;
     setState(() {
       _selectedSource = BootstrapSourceType.localZip;
       _localZipPath = path;
-      _localZipName = res.files.single.name;
+      _localZipName = pf?.name;
     });
   }
 
