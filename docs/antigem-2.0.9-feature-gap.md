@@ -25,7 +25,7 @@ source code, no binary, and no engine implementation**. Therefore:
 | Area | AntiGem 2.0.9 (mapping evidence) | CodePulse today | Gap | Priority |
 |---|---|---|---|---|
 | Linux engine | **Chroot engine**: `data.local.chroot.*` (23 classes — Manager, Installer, Mount, Bind, Probe, Scripts, Setup, UbuntuRelease, Ns/Dns modes) + `LocalEnvironmentManager`, `RootfsMirror`, `TermuxRelocation` | Termux-prefix engine (`LocalEnvironmentEngine.kt`, `LinuxEnvService`) — runs commands in the app prefix, **no chroot** | 🔴 Major: different engine architecture | **P0** (needs source) |
-| Terminal | `LocalTerminalBridge/Manager`, `LocalPtySession`, tmux (`TmuxControlParser`, `TmuxWindowInfo`), `TerminalActivity`, extra-keys | `terminal_screen.dart` + one-shot native command runner; workspace shell is simulated Dart | 🔴 No PTY session / tmux model | P1 |
+| Terminal | `LocalTerminalBridge/Manager`, `LocalPtySession`, tmux (`TmuxControlParser`, `TmuxWindowInfo`), `TerminalActivity`, extra-keys | `terminal_screen.dart` + one-shot native command runner; **✅ tmux-backed persistent PTY tab** (`TmuxService`: new-session/capture-pane/send-keys/quick keys/install, per-project namespacing) | 🟡 Remaining: multi-window/session manager UI, direct PTY streaming, terminal extra-key bar | P1 |
 | Agent backends | `AgentChatBackend` abstraction + Agy/Claude/Codex/OpenCode/Dsh backends, cloud preview, MCP/plugins/security managers (`data.agent.*`, 221 classes) | API-provider runtime + CLI agents (Claude/Codex/OpenCode via Go bridge) — no Agy backend, no unified backend interface | 🟠 Partial | P1 |
 | Teams / Jarvis / Voice | `data.teams.*` (multi-agent teams, routines, mail scheduler), `data.jarvis.*` (voice assistant, tasks, MCP), `data.voice.*` (voice calls) | None (single-agent chat only) | 🔴 Missing | P2 |
 | IDE daemon + Git API | `data.daemon.*`: `IdeDaemonManager`, `IdeApiClient`, rich Git models (`GitCommitLog`, `GitBranchInfo`, `GitConfig`, `GitDiffResponse`…) | Flutter IDE + `GitService` agent tools (`git_status/diff/init/commit/log/branch/config_get/config_set`); Go bridge has `pkg/git` | 🟠 Daemon IDE protocol parity (client tools now cover log/branch/config) | P1 |
@@ -78,6 +78,8 @@ confirmed from names alone — compare when source is available.
    ✅ Done 2026-12-13: `git_log`, `git_branch`, `git_config_get`, `git_config_set`
    (identity-whitelisted) added with Plan/Supervised gating and tests.
 3. **P1 — Terminal PTY/tmux** session model on the native side.
+   ✅ Done 2026-12-13 (tmux-backed): `TmuxService` + "Tmux PTY" terminal tab with
+   capture/send/keys/install and owned-session isolation. Next: multi-window UI.
 4. **P2 — Browser CDP MCP**, mini-app signing/scheduler, skills repo install,
    teams/voice — large features; spec from AntiGem source when available.
 

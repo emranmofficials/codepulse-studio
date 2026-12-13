@@ -8,6 +8,7 @@
 - **Live Task Details & Plan Tracker:** Real-time elapsed timer, streaming KB/line count, touched file chips, and step checklist.
 - **105+ AI Providers + Custom Builder + MCP:** Pre-configured catalog (NVIDIA NIM, Google AI Studio, OpenRouter, OpenAI, Anthropic, Groq, DeepSeek, Mistral, Ollama, LM Studio, Token Harbor, and 95+ more) + encrypted `Android Keystore` vault + Streamable HTTP / Legacy SSE MCP servers.
 - **Multi-Project File IDE:** Collapsible project dashboard with per-project sessions, 5 project templates (Blank Web, Landing Page, Dashboard, Empty, ZIP Import), cross-project Copy & Paste, syntax-highlighted code editor with undo/redo, unified Diff viewer, and 1-tap backup restore.
+- **Persistent Tmux PTY Terminal:** Real interactive shell sessions inside the bundled Linux environment (tmux-backed), with pane capture, literal-safe input, quick keys (Ctrl-C/D/L, Tab, arrows), one-tap tmux install, and per-project session isolation.
 - **Live WebView Preview & JS Console:** Local loopback HTTP server serving project files with real-time JavaScript console capture and viewport toggles.
 - **Workspace Shell:** 17+ built-in inspection & lint commands (`commands`, `ls`, `tree`, `pwd`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `validate`, `check-html`, `check-css`, `check-js`, `check-json`).
 

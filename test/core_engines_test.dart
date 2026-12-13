@@ -18,6 +18,7 @@ import 'package:codepulse_studio/services/prompt_expander.dart';
 import 'package:codepulse_studio/services/provider_catalog.dart';
 import 'package:codepulse_studio/services/skills_manager.dart';
 import 'package:codepulse_studio/services/surgical_edit_engine.dart';
+import 'package:codepulse_studio/services/tmux_service.dart';
 import 'package:codepulse_studio/services/tool_json_repairer.dart';
 
 void main() {
@@ -966,6 +967,93 @@ description: Validate HTTP inputs and enforce rate limits
       final res = await git.diff('/ws/p');
       expect(res.output.length, lessThan(big.length));
       expect(res.output, contains('truncated'));
+    });
+  });
+
+  group('TmuxService', () {
+    TmuxService recording(List<String> seen) => TmuxService(
+      runner: (command, {required workingDirectory, int timeoutSeconds = 30}) async {
+        seen.add(command);
+        return const TmuxCommandResult(output: 'ok', exitCode: 0);
+      },
+    );
+
+    test('derives safe owned session names from project ids', () {
+      expect(
+        TmuxService.sessionNameFor('8a80d168-1234'),
+        'cp_8a80d168-1234',
+      );
+      expect(
+        TmuxService.sessionNameFor('a b/c;rm -rf'),
+        'cp_a_b_c_rm_-rf',
+      );
+      expect(TmuxService.sessionNameFor(''), 'cp_default');
+      expect(TmuxService.isOwnedSession('cp_x'), isTrue);
+      expect(TmuxService.isOwnedSession('user_session'), isFalse);
+    });
+
+    test('parses tmux list-sessions output and filters foreign sessions', () async {
+      final git = TmuxService(
+        runner: (command, {required workingDirectory, int timeoutSeconds = 30}) async =>
+            const TmuxCommandResult(
+          output: 'cp_p1|2|1\nwork|1|0\nbadline',
+          exitCode: 0,
+        ),
+      );
+      final res = await git.listSessions('/ws');
+      expect(res.sessions.length, 1);
+      expect(res.sessions.first.name, 'cp_p1');
+      expect(res.sessions.first.windows, 2);
+      expect(res.sessions.first.attached, isTrue);
+    });
+
+    test('ensure/capture/send/key/kill build expected commands', () async {
+      final seen = <String>[];
+      final svc = recording(seen);
+
+      await svc.ensureSession('/ws', sessionName: 'cp_p1');
+      await svc.capturePane('/ws', sessionName: 'cp_p1');
+      await svc.sendText('/ws', sessionName: 'cp_p1', text: "echo 'hi'; rm -rf /");
+      await svc.sendKey('/ws', sessionName: 'cp_p1', key: 'C-c');
+      await svc.killSession('/ws', sessionName: 'cp_p1');
+
+      expect(seen[0], contains("tmux has-session -t 'cp_p1'"));
+      expect(seen[0], contains('tmux new-session -d -s'));
+      expect(seen[1], "tmux capture-pane -p -t 'cp_p1' -S -500");
+      expect(
+        seen[2],
+        "tmux send-keys -t 'cp_p1' -l -- 'echo '\\''hi'\\''; rm -rf /' && "
+        "tmux send-keys -t 'cp_p1' Enter",
+      );
+      expect(seen[3], "tmux send-keys -t 'cp_p1' C-c");
+      expect(seen[4], contains('kill-session'));
+    });
+
+    test('multi-line text presses Enter per line', () async {
+      final seen = <String>[];
+      final svc = recording(seen);
+      await svc.sendText('/ws', sessionName: 'cp_p1', text: 'pwd\necho hi');
+      expect(seen.single.split('Enter').length - 1, 2);
+      expect(seen.single, contains("pwd'"));
+      expect(seen.single, contains("echo hi'"));
+    });
+
+    test('refuses foreign sessions and unknown keys without running', () async {
+      var calls = 0;
+      final svc = TmuxService(
+        runner: (command, {required workingDirectory, int timeoutSeconds = 30}) async {
+          calls++;
+          return const TmuxCommandResult(output: 'ok', exitCode: 0);
+        },
+      );
+      expect((await svc.sendText('/ws', sessionName: 'mine', text: 'x')).exitCode, 2);
+      expect((await svc.capturePane('/ws', sessionName: 'mine')).exitCode, 2);
+      expect(
+        (await svc.sendKey('/ws', sessionName: 'cp_x', key: 'C-; rm -rf /'))
+            .exitCode,
+        2,
+      );
+      expect(calls, 0);
     });
   });
 

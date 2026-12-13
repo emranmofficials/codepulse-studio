@@ -33,6 +33,7 @@ import '../services/provider_catalog.dart';
 import '../services/shell_executor.dart';
 import '../services/skills_manager.dart';
 import '../services/surgical_edit_engine.dart';
+import '../services/tmux_service.dart';
 
 const _uuid = Uuid();
 
@@ -92,6 +93,7 @@ final appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(),
 );
 final gitServiceProvider = Provider<GitService>((ref) => GitService());
+final tmuxServiceProvider = Provider<TmuxService>((ref) => TmuxService());
 final agentRuntimeProvider = Provider<AgentRuntime>(
   (ref) => AgentRuntime(
     fs: ref.watch(sandboxedFsProvider),
@@ -2759,6 +2761,168 @@ class NativeShellNotifier extends Notifier<List<NativeShellLine>> {
 final nativeShellProvider =
     NotifierProvider<NativeShellNotifier, List<NativeShellLine>>(
       NativeShellNotifier.new,
+    );
+
+// Persistent tmux-backed PTY terminal session
+class TmuxTerminalState {
+  const TmuxTerminalState({
+    this.available,
+    this.installing = false,
+    this.busy = false,
+    this.pane = '',
+    this.session,
+    this.message,
+  });
+
+  /// null = not checked yet, true/false = tmux found / missing.
+  final bool? available;
+  final bool installing;
+  final bool busy;
+  final String pane;
+  final String? session;
+  final String? message;
+
+  TmuxTerminalState copyWith({
+    bool? available,
+    bool? installing,
+    bool? busy,
+    String? pane,
+    String? session,
+    String? message,
+    bool clearMessage = false,
+  }) => TmuxTerminalState(
+    available: available ?? this.available,
+    installing: installing ?? this.installing,
+    busy: busy ?? this.busy,
+    pane: pane ?? this.pane,
+    session: session ?? this.session,
+    message: clearMessage ? null : (message ?? this.message),
+  );
+}
+
+class TmuxTerminalNotifier extends Notifier<TmuxTerminalState> {
+  String? _bootstrappedFor;
+
+  @override
+  TmuxTerminalState build() {
+    Future.microtask(() => _bootstrap());
+    return const TmuxTerminalState();
+  }
+
+  TmuxService get _service => ref.read(tmuxServiceProvider);
+
+  String? get _projectRoot => ref.read(workspaceProvider).activeProject?.rootPath;
+  String? get _projectId => ref.read(workspaceProvider).activeProject?.id;
+
+  Future<void> _bootstrap() async {
+    final projectId = _projectId;
+    final root = _projectRoot;
+    if (projectId == null || root == null) return;
+    if (_bootstrappedFor == projectId) return;
+    _bootstrappedFor = projectId;
+
+    final available = await _service.isAvailable(root);
+    state = state.copyWith(available: available);
+    if (!available) return;
+
+    final session = TmuxService.sessionNameFor(projectId);
+    final ensured = await _service.ensureSession(root, sessionName: session);
+    if (ensured.isError) {
+      state = state.copyWith(message: ensured.output);
+      return;
+    }
+    state = state.copyWith(session: session, clearMessage: true);
+    await refreshPane();
+  }
+
+  Future<void> refresh() async {
+    _bootstrappedFor = null;
+    state = const TmuxTerminalState();
+    await _bootstrap();
+  }
+
+  Future<void> install() async {
+    final root = _projectRoot;
+    if (root == null || state.installing) return;
+    state = state.copyWith(installing: true, clearMessage: true);
+    final res = await _service.install(root);
+    state = state.copyWith(installing: false);
+    if (res.isError) {
+      state = state.copyWith(message: res.output);
+      return;
+    }
+    _bootstrappedFor = null;
+    await _bootstrap();
+  }
+
+  Future<void> refreshPane() async {
+    final root = _projectRoot;
+    final session = state.session;
+    if (root == null || session == null) return;
+    final res = await _service.capturePane(root, sessionName: session);
+    if (res.isError) {
+      state = state.copyWith(message: res.output);
+      return;
+    }
+    state = state.copyWith(pane: res.output, clearMessage: true);
+  }
+
+  Future<void> send(String text) async {
+    final root = _projectRoot;
+    final session = state.session;
+    if (root == null || session == null || text.trim().isEmpty) return;
+    state = state.copyWith(busy: true, clearMessage: true);
+    final res = await _service.sendText(
+      root,
+      sessionName: session,
+      text: text,
+    );
+    if (res.isError) {
+      state = state.copyWith(busy: false, message: res.output);
+      return;
+    }
+    // Give the shell a moment to render before capturing.
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    state = state.copyWith(busy: false);
+    await refreshPane();
+  }
+
+  Future<void> sendKey(String key) async {
+    final root = _projectRoot;
+    final session = state.session;
+    if (root == null || session == null) return;
+    final res = await _service.sendKey(
+      root,
+      sessionName: session,
+      key: key,
+    );
+    if (res.isError) {
+      state = state.copyWith(message: res.output);
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await refreshPane();
+  }
+
+  Future<void> restartSession() async {
+    final root = _projectRoot;
+    final session = state.session;
+    if (root == null || session == null) return;
+    state = state.copyWith(busy: true, clearMessage: true);
+    await _service.killSession(root, sessionName: session);
+    final ensured = await _service.ensureSession(root, sessionName: session);
+    state = state.copyWith(busy: false);
+    if (ensured.isError) {
+      state = state.copyWith(message: ensured.output);
+      return;
+    }
+    await refreshPane();
+  }
+}
+
+final tmuxTerminalProvider =
+    NotifierProvider<TmuxTerminalNotifier, TmuxTerminalState>(
+      TmuxTerminalNotifier.new,
     );
 
 // CLI Agents & OAuth Manager State (CLI-First: Claude Code, OpenCode, Codex, AGY + API Engine)
