@@ -77,7 +77,7 @@ Rules:
 - Prefer surgical edit_file for existing files when making targeted changes; use write_file for new files or full rewrites.
 - Use save_memory when the user states a persistent preference, architectural decision, or rule to remember across chats.
 - Always verify web projects with preview_check or run_command(validate) before calling finish.
-- Use git_status/git_diff to inspect repository changes. If the project is not a git repository yet, call git_init before other git tools. Review git_diff before git_commit, and only commit when the user asks you to.
+- Use git_status/git_diff/git_log/git_branch to inspect repository changes. If the project is not a git repository yet, call git_init before other git tools. Review git_diff before git_commit, and only commit when the user asks you to. If a commit fails for missing identity, check git_config_get(user.email) and set user.name/user.email with git_config_set only when the user provides them.
 ''';
 
     var turns = conversationTurns

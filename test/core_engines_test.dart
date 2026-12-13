@@ -909,6 +909,54 @@ description: Validate HTTP inputs and enforce rate limits
       expect(missingRes.output, contains('not available'));
     });
 
+    test('log clamps limit, branches lists, config builds commands', () async {
+      final seen = <String>[];
+      final git = recordingGit(seen);
+
+      await git.log('/ws/p', limit: 500);
+      await git.log('/ws/p', limit: 0, path: 'app.js');
+      await git.branches('/ws/p');
+      await git.configGet('/ws/p', 'user.email');
+      await git.configSet('/ws/p', key: 'user.name', value: "Ada O'Hara");
+
+      expect(seen, [
+        'git log --oneline --decorate -n 100',
+        "git log --oneline --decorate -n 1 -- 'app.js'",
+        'git branch -a -vv',
+        "git config --get 'user.email'",
+        "git config 'user.name' 'Ada O'\\''Hara'",
+      ]);
+    });
+
+    test('configSet enforces the identity whitelist', () async {
+      var calls = 0;
+      final git = GitService(
+        runner: (command, {required workingDirectory}) async {
+          calls++;
+          return const GitCommandResult(output: 'ok', exitCode: 0);
+        },
+      );
+
+      expect(
+        (await git.configSet(
+          '/ws/p',
+          key: 'core.sshCommand',
+          value: 'evil',
+        )).exitCode,
+        2,
+      );
+      expect(
+        (await git.configSet('/ws/p', key: 'user.email', value: '  ')).exitCode,
+        2,
+      );
+      expect((await git.configGet('/ws/p', '--upload-pack=x')).exitCode, 2);
+      expect(calls, 0);
+
+      expect(GitService.isSafeConfigKey('remote.origin.url'), isTrue);
+      expect(GitService.isSafeConfigKey('nodots'), isFalse);
+      expect(GitService.isSafeConfigKey('-bad.key'), isFalse);
+    });
+
     test('diff truncates oversized output', () async {
       final big = 'x' * (GitService.maxDiffChars + 500);
       final git = GitService(
@@ -929,16 +977,32 @@ description: Validate HTTP inputs and enforce rate limits
 
     test('Plan mode exposes read-only git tools only', () {
       final names = toolNames(ExecutionMode.plan);
-      expect(names, containsAll(['git_status', 'git_diff']));
+      expect(
+        names,
+        containsAll(['git_status', 'git_diff', 'git_log', 'git_branch', 'git_config_get']),
+      );
       expect(names, isNot(contains('git_commit')));
       expect(names, isNot(contains('git_init')));
+      expect(names, isNot(contains('git_config_set')));
       expect(names, isNot(contains('write_file')));
     });
 
     test('Build and Supervised modes expose all git tools', () {
       for (final mode in [ExecutionMode.build, ExecutionMode.supervised]) {
         final names = toolNames(mode);
-        expect(names, containsAll(['git_status', 'git_diff', 'git_init', 'git_commit']));
+        expect(
+          names,
+          containsAll([
+            'git_status',
+            'git_diff',
+            'git_init',
+            'git_commit',
+            'git_log',
+            'git_branch',
+            'git_config_get',
+            'git_config_set',
+          ]),
+        );
       }
     });
 

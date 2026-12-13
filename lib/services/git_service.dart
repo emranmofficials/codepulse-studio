@@ -190,4 +190,76 @@ class GitService {
     }
     return _run(projectRoot, buffer.toString());
   }
+
+  /// Recent commit history (`git log --oneline --decorate`), newest first.
+  /// [limit] is clamped to 1–100 commits.
+  Future<GitCommandResult> log(
+    String projectRoot, {
+    int limit = 20,
+    String? path,
+  }) async {
+    final buffer = StringBuffer(
+      'git log --oneline --decorate -n ${limit.clamp(1, 100)}',
+    );
+    if (path != null && path.trim().isNotEmpty) {
+      if (!isSafeRelativePath(path)) {
+        return _invalid(
+          'git_log path must be a relative workspace path without '
+          '".." segments or a leading "-": "$path"',
+        );
+      }
+      buffer.write(' -- ${shellQuote(path.trim())}');
+    }
+    return _run(projectRoot, buffer.toString());
+  }
+
+  /// All local and remote-tracking branches with upstream/tip info.
+  Future<GitCommandResult> branches(String projectRoot) =>
+      _run(projectRoot, 'git branch -a -vv');
+
+  static final _configKeyPattern = RegExp(
+    r'^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$',
+  );
+
+  /// Config keys the agent may **set**. Reads accept any well-formed key;
+  /// writes are restricted to the committer identity so the agent cannot
+  /// rewrite hooks, aliases, or remote URLs in `.gitconfig`.
+  static const settableConfigKeys = {'user.name', 'user.email'};
+
+  static bool isSafeConfigKey(String key) =>
+      _configKeyPattern.hasMatch(key.trim());
+
+  /// `git config --get <key>` — reading any well-formed key is safe.
+  Future<GitCommandResult> configGet(String projectRoot, String key) async {
+    if (!isSafeConfigKey(key)) {
+      return _invalid(
+        'git_config_get key must look like "user.name" or "remote.origin.url": '
+        '"$key"',
+      );
+    }
+    return _run(projectRoot, 'git config --get ${shellQuote(key.trim())}');
+  }
+
+  /// `git config <key> <value>` for whitelisted identity keys only
+  /// (`user.name`, `user.email`) — typically to unblock a first commit.
+  Future<GitCommandResult> configSet(
+    String projectRoot, {
+    required String key,
+    required String value,
+  }) async {
+    final cleanKey = key.trim();
+    if (!settableConfigKeys.contains(cleanKey)) {
+      return _invalid(
+        'git_config_set only allows ${settableConfigKeys.join(', ')}; '
+        'got "$key"',
+      );
+    }
+    if (value.trim().isEmpty) {
+      return _invalid('git_config_set requires a non-empty value.');
+    }
+    return _run(
+      projectRoot,
+      'git config ${shellQuote(cleanKey)} ${shellQuote(value.trim())}',
+    );
+  }
 }

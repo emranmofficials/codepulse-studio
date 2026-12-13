@@ -28,7 +28,7 @@ source code, no binary, and no engine implementation**. Therefore:
 | Terminal | `LocalTerminalBridge/Manager`, `LocalPtySession`, tmux (`TmuxControlParser`, `TmuxWindowInfo`), `TerminalActivity`, extra-keys | `terminal_screen.dart` + one-shot native command runner; workspace shell is simulated Dart | 🔴 No PTY session / tmux model | P1 |
 | Agent backends | `AgentChatBackend` abstraction + Agy/Claude/Codex/OpenCode/Dsh backends, cloud preview, MCP/plugins/security managers (`data.agent.*`, 221 classes) | API-provider runtime + CLI agents (Claude/Codex/OpenCode via Go bridge) — no Agy backend, no unified backend interface | 🟠 Partial | P1 |
 | Teams / Jarvis / Voice | `data.teams.*` (multi-agent teams, routines, mail scheduler), `data.jarvis.*` (voice assistant, tasks, MCP), `data.voice.*` (voice calls) | None (single-agent chat only) | 🔴 Missing | P2 |
-| IDE daemon + Git API | `data.daemon.*`: `IdeDaemonManager`, `IdeApiClient`, rich Git models (`GitCommitLog`, `GitBranchInfo`, `GitConfig`, `GitDiffResponse`…) | Flutter IDE + new basic `GitService` (`git_status/diff/init/commit`); Go bridge has `pkg/git` | 🟠 Git API depth + daemon IDE protocol | P1 |
+| IDE daemon + Git API | `data.daemon.*`: `IdeDaemonManager`, `IdeApiClient`, rich Git models (`GitCommitLog`, `GitBranchInfo`, `GitConfig`, `GitDiffResponse`…) | Flutter IDE + `GitService` agent tools (`git_status/diff/init/commit/log/branch/config_get/config_set`); Go bridge has `pkg/git` | 🟠 Daemon IDE protocol parity (client tools now cover log/branch/config) | P1 |
 | Browser | Browser MCP over CDP (`ui.browser.mcp.*`, `BrowserCdp`, `CdpSession/Tabs`), extensions + plugin repos, resource blocker, Eruda helper | Basic WebView browser screen; Eruda asset for preview console | 🔴 No CDP agent control / extensions | P2 |
 | Mini-apps runtime | `data.miniapps.*` (25 classes): signing, key backup, scheduler, alarms, boot receiver, cookies/IDB/KV, MCP access, notifications | `mini_app_manager.dart` (basic) | 🟠 Runtime depth | P2 |
 | Network capture | `data.netcap.*`: VPN capture service, MITM cert tasks, rules/scripts/paused flows, root capture | Passive API/state inspector (`NetworkInspectorService`) | 🔴 No VPN capture | P3 |
@@ -75,6 +75,8 @@ confirmed from names alone — compare when source is available.
 2. **P1 — Expand CodePulse's own GitService** toward the daemon Git API
    surface (commit log, branch info, config, file-status models). This is
    implementable now, in CodePulse's own architecture, no AntiGem source needed.
+   ✅ Done 2026-12-13: `git_log`, `git_branch`, `git_config_get`, `git_config_set`
+   (identity-whitelisted) added with Plan/Supervised gating and tests.
 3. **P1 — Terminal PTY/tmux** session model on the native side.
 4. **P2 — Browser CDP MCP**, mini-app signing/scheduler, skills repo install,
    teams/voice — large features; spec from AntiGem source when available.

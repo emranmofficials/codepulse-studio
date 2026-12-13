@@ -92,7 +92,7 @@ class AgentRunResult {
   final String? errorDetail;
 }
 
-/// Autonomous multi-turn coding agent runtime with 14 built-in tools,
+/// Autonomous multi-turn coding agent runtime with 18 built-in tools,
 /// MCP tool federation, supervised confirmation, 60% compaction, and stall recovery.
 class AgentRuntime {
   AgentRuntime({
@@ -196,6 +196,39 @@ class AgentRuntime {
               'description': 'When true, diff staged changes (--cached)',
             },
           },
+        },
+      ),
+      _fnSchema(
+        'git_log',
+        'Show recent commit history, newest first. Read-only; optionally scoped to one relative file path.',
+        {
+          'type': 'object',
+          'properties': {
+            'limit': {
+              'type': 'integer',
+              'description': 'Max commits to show (1-100, default 20)',
+            },
+            'path': {
+              'type': 'string',
+              'description': 'Optional relative file path',
+            },
+          },
+        },
+      ),
+      _fnSchema(
+        'git_branch',
+        'List local and remote-tracking branches with upstream and latest commit info. Read-only.',
+        {'type': 'object', 'properties': {}},
+      ),
+      _fnSchema(
+        'git_config_get',
+        'Read a git config value such as user.name or user.email. Read-only.',
+        {
+          'type': 'object',
+          'properties': {
+            'key': {'type': 'string', 'description': 'Config key, e.g. user.email'},
+          },
+          'required': ['key'],
         },
       ),
       _fnSchema(
@@ -326,6 +359,21 @@ class AgentRuntime {
             },
           },
           'required': ['message'],
+        },
+      ),
+      _fnSchema(
+        'git_config_set',
+        'Set a git committer identity value (only user.name or user.email are allowed). Use when a commit fails because identity is not configured.',
+        {
+          'type': 'object',
+          'properties': {
+            'key': {
+              'type': 'string',
+              'description': 'Must be user.name or user.email',
+            },
+            'value': {'type': 'string', 'description': 'Value to set'},
+          },
+          'required': ['key', 'value'],
         },
       ),
     ];
@@ -636,13 +684,14 @@ class AgentRuntime {
                   call.name == 'edit_file' ||
                   call.name == 'run_command' ||
                   call.name == 'git_init' ||
-                  call.name == 'git_commit')) {
+                  call.name == 'git_commit' ||
+                  call.name == 'git_config_set')) {
             final approved = await callbacks.onRequestApproval(
               PendingApprovalRequest(
                 id: call.id,
                 toolName: call.name,
                 summary:
-                    '${call.name} on ${args['path'] ?? args['command'] ?? args['message'] ?? 'workspace'}',
+                    '${call.name} on ${args['path'] ?? args['command'] ?? args['message'] ?? args['key'] ?? 'workspace'}',
                 argumentsJson: const JsonEncoder.withIndent('  ').convert(args),
               ),
             );
@@ -693,7 +742,7 @@ class AgentRuntime {
               timestamp: DateTime.now(),
               category: mcpRouteMap.containsKey(call.name) ? 'MCP' : 'TOOL',
               title:
-                  '${call.name} (${args['path'] ?? args['command'] ?? args['message'] ?? ''})',
+                  '${call.name} (${args['path'] ?? args['command'] ?? args['message'] ?? args['key'] ?? ''})',
               detail: toolOut.output.length > 400
                   ? '${toolOut.output.substring(0, 400)}...'
                   : toolOut.output,
@@ -1004,6 +1053,60 @@ class AgentRuntime {
             shortNote: res.exitCode == 0
                 ? 'committed "${message.trim()}"'
                 : 'git_commit failed',
+            isError: res.isError,
+          );
+
+        case 'git_log':
+          final rawLimit = (args['limit'] as num?)?.toInt() ?? 20;
+          final path = (args['path'] as String?)?.trim();
+          final res = await _git.log(
+            projectRoot,
+            limit: rawLimit,
+            path: path == null || path.isEmpty ? null : path,
+          );
+          return (
+            output: res.output,
+            shortNote: 'git log',
+            isError: res.isError,
+          );
+
+        case 'git_branch':
+          final res = await _git.branches(projectRoot);
+          return (
+            output: res.output,
+            shortNote: 'git branch',
+            isError: res.isError,
+          );
+
+        case 'git_config_get':
+          final key = (args['key'] as String?) ?? '';
+          final res = await _git.configGet(projectRoot, key);
+          return (
+            output: res.output,
+            shortNote: 'git config $key',
+            isError: res.isError,
+          );
+
+        case 'git_config_set':
+          if (mode == ExecutionMode.plan) {
+            return (
+              output: 'Blocked: git_config_set is disabled in Plan mode.',
+              shortNote: 'blocked in Plan mode',
+              isError: true,
+            );
+          }
+          final key = (args['key'] as String?) ?? '';
+          final value = (args['value'] as String?) ?? '';
+          final res = await _git.configSet(
+            projectRoot,
+            key: key,
+            value: value,
+          );
+          return (
+            output: res.output,
+            shortNote: res.exitCode == 0
+                ? 'set git config $key'
+                : 'git_config_set failed',
             isError: res.isError,
           );
 
