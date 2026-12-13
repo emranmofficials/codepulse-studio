@@ -1,8 +1,9 @@
 {
-  "version_code": 19,
-  "version_name": "2.8.0",
+  "version_code": 20,
+  "version_name": "2.8.1",
   "min_supported_version_code": 1,
   "changelog": [
+    "Linux Environment Download Confirmation: installs now show the source, mirror, download size, estimated peak disk usage and current free space before starting, with a hard block when the 400 MB rootfs (or 35 MB Termux base) does not fit",
     "Persistent Tmux PTY Terminal: live shell sessions that survive tab switches, with pane capture, literal-safe input, quick keys (Ctrl-C/D/L, Tab, arrows), one-tap tmux install, and per-project session isolation",
     "Agent Git Tools: git_status and git_diff (read-only in all modes) plus git_init and git_commit (blocked in Plan mode, confirmed in Supervised mode), executed through the bundled Linux environment with sandbox path validation and shell quoting",
     "Decluttered Workspace Navigation: Clean 4-item Sidebar Drawer giving Chat History full breathing room, plus an intelligent Active Engine & Account footer",
@@ -11,8 +12,8 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 19,
-    "version_name": "2.8.0",
+    "version_code": 20,
+    "version_name": "2.8.1",
     "changelog": []
   }
 }

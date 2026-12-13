@@ -8,6 +8,7 @@ import '../core/theme/app_theme.dart';
 import '../providers/app_providers.dart';
 import '../services/cli_agents_service.dart';
 import '../services/linux_env_service.dart';
+import '../widgets/bootstrap_install_dialog.dart';
 import '../widgets/codepulse_logo.dart';
 
 /// Focused first-launch & upgrade startup gate mirroring AntiGem's bootstrap
@@ -57,30 +58,44 @@ class _BootstrapGateScreenState extends ConsumerState<BootstrapGateScreen> {
       setState(() => _selectedSource = overrideSource);
     }
 
+    String? customUrl;
+    String? localPath;
+
     if (source == BootstrapSourceType.directUrl) {
       final url = _urlCtrl.text.trim();
       if (!url.startsWith('https://')) {
         _showNotice('Enter a valid https:// bootstrap archive URL.');
         return;
       }
-      await ref
-          .read(linuxEnvProvider.notifier)
-          .startInstall(sourceType: source, customUrl: url);
-      return;
+      customUrl = url;
     }
 
     if (source == BootstrapSourceType.localZip) {
       if (_localZipPath == null || _localZipPath!.isEmpty) {
         await _pickLocalZip();
-        if (_localZipPath == null || _localZipPath!.isEmpty) return;
+        if (!mounted || _localZipPath == null || _localZipPath!.isEmpty) {
+          return;
+        }
       }
-      await ref
-          .read(linuxEnvProvider.notifier)
-          .startInstall(sourceType: source, localPath: _localZipPath);
-      return;
+      localPath = _localZipPath;
     }
 
-    await ref.read(linuxEnvProvider.notifier).startInstall(sourceType: source);
+    final confirmed = await showBootstrapInstallConfirmDialog(
+      context,
+      source: source,
+      hardware: ref.read(linuxEnvProvider).status.hardware,
+      customUrl: customUrl,
+      localPath: localPath,
+    );
+    if (!confirmed || !mounted) return;
+
+    await ref
+        .read(linuxEnvProvider.notifier)
+        .startInstall(
+          sourceType: source,
+          customUrl: customUrl,
+          localPath: localPath,
+        );
   }
 
   Future<void> _skipToApiOnly() async {

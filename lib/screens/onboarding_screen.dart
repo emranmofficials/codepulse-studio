@@ -8,6 +8,7 @@ import '../models/provider_models.dart';
 import '../providers/app_providers.dart';
 import '../services/cli_agents_service.dart';
 import '../services/linux_env_service.dart';
+import '../widgets/bootstrap_install_dialog.dart';
 import '../widgets/codepulse_logo.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -95,6 +96,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       await _finishOnboarding();
       return;
     }
+
+    final confirmed = await showBootstrapInstallConfirmDialog(
+      context,
+      source: _selectedBootstrap!,
+      hardware: ref.read(linuxEnvProvider).status.hardware,
+    );
+    if (!confirmed || !mounted) return;
 
     final started = await ref
         .read(linuxEnvProvider.notifier)

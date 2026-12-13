@@ -8,6 +8,7 @@ import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/app_providers.dart';
 import '../services/linux_env_service.dart';
+import '../widgets/bootstrap_install_dialog.dart';
 
 class LinuxEnvScreen extends ConsumerStatefulWidget {
   const LinuxEnvScreen({super.key});
@@ -50,19 +51,32 @@ class _LinuxEnvScreenState extends ConsumerState<LinuxEnvScreen> {
     } else if (source == BootstrapSourceType.localZip &&
         (_localZipPath == null || _localZipPath!.trim().isEmpty)) {
       await _pickLocalZip();
+      if (!mounted) return;
       if (_localZipPath == null || _localZipPath!.trim().isEmpty) return;
     }
+
+    final customUrl = source == BootstrapSourceType.directUrl
+        ? _urlCtrl.text.trim()
+        : null;
+    final localPath = source == BootstrapSourceType.localZip
+        ? _localZipPath
+        : null;
+
+    final confirmed = await showBootstrapInstallConfirmDialog(
+      context,
+      source: source,
+      hardware: ref.read(linuxEnvProvider).status.hardware,
+      customUrl: customUrl,
+      localPath: localPath,
+    );
+    if (!confirmed || !mounted) return;
 
     final ok = await ref
         .read(linuxEnvProvider.notifier)
         .startInstall(
           sourceType: source,
-          customUrl: source == BootstrapSourceType.directUrl
-              ? _urlCtrl.text.trim()
-              : null,
-          localPath: source == BootstrapSourceType.localZip
-              ? _localZipPath
-              : null,
+          customUrl: customUrl,
+          localPath: localPath,
         );
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
