@@ -1,0 +1,837 @@
+
+===== Local env & chroot :: ai.antigem.data.local (47 non-nested classes with methods) =====
+## ChrootManager  [59m]  src=ChrootManager.kt
+   M: <init>, activate, activeInstall, activeInstallNow, addOrUpdate, adopt-yxL6bBk, androidDns, b64, backup, bindTargetProblem, checkRoot, copyOut, ctlFile, ctlLine, defaultArch, delete, dnsArg, execAsRoot, execAsRoot$default, exitBehavior, exportCleanImage, forget, getOut, init, isActive, isActiveNow, isBindSource, isDnsServer, isInAppStorage, isInstallName, isPlainPath, isUserName, killProcess, linuxBridgeFile, mountsEverywhere-0E7RQCE, prefs, probe, refreshDns, refreshStatus, refreshUsage
+   F: CHROOT_NO_BIND_TOPS, CHROOT_SYSTEM_DIRS, DNS, INSTALL_NAME, INSTANCE, PLAIN_PATH, USER_NAME, _activePath, _found, _installs
+## LocalEnvironmentManager  [54m]  src=LocalEnvironmentManager.kt
+   M: <init>, calculateDirectorySize, cleanupFailedInstall, configureEnvironmentFiles, ensureClaudeWrapper, ensureGlibcEnvironment, ensureOpenCodeWrapper, ensureTermuxApiDispatcher, executeCommand, executeCommand$default, extractDebsArchive, extractGlibcMinAsset, extractSingleDebFile, failInstall, formatFileSize, getBinDir, getBootstrapArch, getClaudeWrapperFile, getDeviceHardwareInfo, getENV_LABEL, getEtcDir, getFormattedDiskSpace, getHomeDir, getOpenCodeWrapperFile, getPrefixDir, getProjectsDir, getTermuxApiProvider, getTmpDir, insideRoots, isInstalled, isSymlink, isTermuxApiAppInstalled, isTermuxApiPackageDamaged, isTermuxApiPackageInstalled, isTermuxInstalled, launchInstall, log, openAppInfoSettings, readZipUnixModes, repairIncompletePackages
+   F: CLAUDE_VERSION_RE, GLIBC_LOADER, INSTANCE, ROOTFS_FILES_PREFIX, ROOTFS_MIRRORS, _installerLogs, _installerState, defaultPackagesJob, httpClient, installerLogs
+## LocalLlmEngine  [32m]  src=LocalLlmEngine.kt
+   M: <init>, engineFor, engineFor$create, generate, generateLocked, getBackend, getConsumed, getContext, getConversation, getEngine, getImages, getKey, getLastUsed, getLoading, getMaxTokens, getMessages, getModel, getModelPath, getRole, getRuntimePath, getSlotId, getSlots, getThinking, getVision, loadRuntime, scheduleIdleUnload, setConsumed, setLastUsed, slotKey, unload, unloadLocked, userMessage
+   F: _state, idleJob, loaded, lock, runtimeLoaded, scope, state, stopLoading
+## LocalPtySession  [30m]  src=LocalTerminalManager.kt
+   M: <init>, close, getName, getTerminalCursorStyle, handleAntigemInfo, hookEmulatorForSsh, logError, logInfo, logStackTrace, logStackTraceWithMessage, logWarn, notifySessionClosed, notifySessionClosed$default, notifyTextChanged, onCopyTextToClipboard, onPasteTextFromClipboard, onSessionFinished, onTerminalCursorStateChange, onTextChanged, onTitleChanged, paste, requestInfoUpdate, scheduleDebouncedInfoUpdate, sendRawToSsh, updateSize, write, writeBytes, writeBytes$default, writeCodePoint, writeToEmulator
+   F: ANSI_ESCAPE_REGEX, _isExited, _title, assignedPaneId, assignedWindowId, context, debouncedInfoJob, earlyOutputBuffer, execShellAfterCommand, forceShell
+## TermuxRelocation  [29m]  src=TermuxRelocation.kt
+   M: <init>, divertTermuxApi$app, dpkgWrapper$app, ensureAmApk, ensureDiverted, ensureDiverted$default, ensureDpkgWrapper, ensurePackageHooks, findAll$app, getFiles, getLinks, getPatchedFiles, isDiverted, isScript, keptAt, matchesAt, patchFile, relink, relocateIfNeeded, relocateIfNeeded$default, relocateScript$app, relocateTree, relocateTree$default, rewrite$app, setFiles, setLinks, setPatchedFiles, targetPackage, writeIfChanged$app
+   F: KEPT_SUFFIXES, LOOKAHEAD, SKIPPED_EXTENSIONS
+## LocalServerManager  [25m]  src=LocalServerManager.kt
+   M: <init>, autoStartOnAppLaunch, bridgeHealthy, bridgeStillUp, ensureBridgeBinary$app, extractAssetToBin, extractAssetToBin$default, forceKillAll, hasServerScript, openBinAsset, publishRemoteStatus$app, requestBridgeShutdown, resolveServerCommand$app, restartServer, restartServerAndWait, retireServerSession, saveBridgeToDownloads, startChrootServer, startServer, startServerInternal, stopChrootServer, stopServer, stopServerCompletely, stopServerInternal, unpackBridgeIfNeeded
+   F: BUNDLED_SCRIPTS, INSTANCE, _serverSession, _status, activeJob, bridgeUnpackLock, chrootBridgeMode, chrootContext, exitObserverJob, hasInitialAutoStarted
+## ChrootInstaller  [22m]  src=ChrootInstaller.kt
+   M: <init>, check, configure, decompress, decompress$b, done, download, extract, finish, httpText, log, openSource, packages, prebuiltAsset, reset, resolveOfficial, run, set, set$default, sourceLabel, userOf, verify
+   F: INSTANCE, PREBUILT_SHA256, _logs, _state, createdPath, downloaded, http, job, lastRequest, logs
+## LocalLlmBridgeClient  [15m]  src=LocalLlmBridgeClient.kt
+   M: <init>, addCustom-BWLJW6A, call-BWLJW6A, call-BWLJW6A$default, cancel-gIAlu-s, delete-gIAlu-s, download-gIAlu-s, execute, installRuntime-IoAF18A, removeRuntime-IoAF18A, setBackend-gIAlu-s, setContext-0E7RQCE, setHfToken-gIAlu-s, status-IoAF18A, url
+   F: bridge, json, jsonType
+## TerminalExtraKeys  [13m]  src=TerminalExtraKeys.kt
+   M: cleanShortcutKey, importText, isNamed, jsonOf, keyOf, label, labelOf, normalize, parse, parseOrDefault, parseShortcuts, shortcutIndex, toJson
+   F: ACTIONS, ALIASES, CODES, DEFAULT_SHORTCUTS, EDITING, FUNCTION, MODIFIERS, NAVIGATION, REPEAT, SHORTCUT_ACTIONS
+## LocalTerminalBridge  [11m]  src=LocalTerminalBridge.kt
+   M: <init>, closeSession-gIAlu-s, createSession-0E7RQCE, getLastExecution-0E7RQCE, getSession, killProcess-0E7RQCE, listSessions, listSessionsJson, readTranscript-0E7RQCE, sendCommand-BWLJW6A, sendControlKey-0E7RQCE
+   F: ANSI_REGEX, Companion, appContext, instance$delegate, sessionExecutions
+## LocalTerminalManager  [10m]  src=LocalTerminalManager.kt
+   M: <init>, autoLaunchServerIfReady, closeAll, closeSession, createNewSession, createNewSession$default, getOrCreateOrRestoreSessions, renameSession, saveLastActiveTmuxIndex, selectSession
+   F: INSTANCE, _activeSessionId, _isSyncingTmux, _sessions, activeSessionId, currentBufferSize, currentCursorStyleInt, isSyncingTmux, lastKnownCols, lastKnownHeightPx
+## ChrootInstall  [7m]  src=ChrootModels.kt
+   M: <init>, copy, copy$default, equals, hashCode, toManifest, toString
+   F: Companion, arch, createdAt, legacy, name, os, path, source, uid, user
+## ChrootFound  [6m]  src=ChrootModels.kt
+   M: <init>, equals, getHasManifest, hashCode, toInstall, toString
+   F: arch, hasConf, legacyUser, manifest, mounted, os, path, processes, running
+## ChrootInstallState  [6m]  src=ChrootInstaller.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: detail, done, error, failedStep, progress, result, running, step
+
+
+===== Daemon / IDE API :: ai.antigem.data.daemon (21 non-nested classes with methods) =====
+## IdeApiClient  [16m]  src=IdeApiClient.kt
+   M: <init>, errorText, executeCancellable, getBaseUrl, getClient, getMcpConfig, getOkHttpClient, listTreeLevel, parseFileNodes, readFile, readFileDetailed, readFileLimited, saveFile, saveFile$default, saveFileDetailed, saveMcpConfig
+   F: INSTANCE, JSON_MEDIA_TYPE
+## IdeDaemonManager  [11m]  src=IdeDaemonManager.kt
+   M: closeTab, loadProjects, log, markTabSaved, openDiffTab, openOrSelectTab, openOrSelectTab$default, renameTab, setActiveProject, setDiskStamp, updateTabContent
+   F: _activeProject, _activeTabPath, _logs, _openTabs, _projects, _serverReconnectedEvent, _status, _statusMessage, activeProject, activeTabPath
+## OpenTab  [6m]  src=IdeDaemonManager.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: commitHash, content, diffFile, diskConflict, diskContentOnConflict, isDiff, isExternal, isModified, isReadOnly, isStagedDiff
+## GitApiClient  [5m]  src=GitApiClient.kt
+   M: getClient, getLog, getLog$default, parseFileList, stage
+   F: JSON_MEDIA_TYPE
+## DaemonStatus  [4m]  src=IdeDaemonManager.kt
+   M: $values, <init>, valueOf, values
+   F: $VALUES, ERROR, RUNNING, STOPPED
+## FileNode  [4m]  src=IdeApiClient.kt
+   M: <init>, equals, hashCode, toString
+   F: children, isDir, name, path, size
+## FileReadResult  [4m]  src=IdeApiClient.kt
+   M: <init>, equals, hashCode, toString
+   F: category, content, mimeType
+## FsBrowseResult  [4m]  src=IdeApiClient.kt
+   M: <init>, equals, hashCode, toString
+   F: currentPath, directories, homePath, items, parentPath
+## FsItemNode  [4m]  src=IdeApiClient.kt
+   M: <init>, equals, hashCode, toString
+   F: ext, isDir, modTime, name, path, size
+## GitActionResult  [4m]  src=GitApiClient.kt
+   M: <init>, equals, hashCode, toString
+   F: error, output, success
+
+
+===== Agent · agy :: ai.antigem.data.agent.agy (8 non-nested classes with methods) =====
+## AgyChatBackend  [54m]  src=AgyChatBackend.kt
+   M: <init>, applyToEngine, approveAndExecuteTerminalTool, checkAgyAuthStatus, checkAgyAuthStatus$default, clearOptimisticSend, cloudFileMedia, detach, executeStream, executeStream$default, executeStream$failQueued, formatStructuredErrorMessage, formatStructuredErrorMessage$default, getLoopRunning, hasOlderHistory, isAlreadyOnHub, isNetworkConnected, keepRestoredAttachments, loadFullStep, loadOlder, markLastAssistantMessageDisconnected, planModelNumber, prepareVoiceCall, promptSettings, recomputeEnabledModels, recomputeQuotas, refreshQueuedMessages, refreshQueuedMessages$lambda$3$0, refreshQuotas, refreshQuotas$default
+   F: _activeInstances, _agyAuthInfo, _agyLoginIssue, _attachments, _authFeedbackMessage, _availableModels, _bridgeStatusMessage, _compacting, _contextUsage, _conversationError
+## AgyCloud  [23m]  src=AgyCloud.kt
+   M: <init>, accountChooserUrl, connectUrl-gIAlu-s, createProject-0E7RQCE, deleteProject-gIAlu-s, disconnectPlugin-gIAlu-s, fetchPort-bMdYcbs, friendlyError, githubRepos-IoAF18A, init, isWarmingUp, noteCloudState, plugins-IoAF18A, read, refreshProjects-IoAF18A, rename-0E7RQCE, repos, select, setEnabled, setRepos-0E7RQCE, updateProject-BWLJW6A, updateProject-BWLJW6A$default, whenCloudReady-gIAlu-s
+   F: BACKEND, INSTANCE, _enabled, _error, _loading, _projects, _selectedProjectId, cloudOff, currentEmail, enabled
+## CloudPreviewServer  [8m]  src=CloudPreviewServer.kt
+   M: getServer, getToken, localLocation, readLine, reason, start, urlFor, write
+   F: pool, servers
+## AgyWebAccess  [6m]  src=AgyWebAccess.kt
+   M: <init>, base, execute, link-gIAlu-s, refresh-IoAF18A, setEnabled-gIAlu-s
+   F: INSTANCE, _enabled, enabled, jsonType
+## AgyWebLink  [4m]  src=AgyWebAccess.kt
+   M: <init>, equals, hashCode, toString
+   F: error, hubOnline, success, url, webEnabled
+## AgyMcpManager  [2m]  src=AgyMcpManager.kt
+   M: <init>, loadMcpServers
+   F: _availableCascadePlugins, _installingCascadePluginId, _isCascadePluginsLoading, _isMcpLoading, _isMcpRefreshing, _mcpErrorMessage, _mcpServers, _mcpStatusMessage, _refreshingMcpServer, agyHubClient
+## AgyPluginsManager  [2m]  src=AgyPluginsManager.kt
+   M: <init>, loadAllSkills
+   F: _allSkills, _currentConversation, _deletingPluginId, _googlePluginsCatalog, _installedPlugins, _installingGooglePluginId, _isGooglePluginsLoading, _isInstalledPluginsLoading, _isSkillsLoading, _pluginActionErrorMessage
+## AgySecuritySettingsManager  [2m]  src=AgySecuritySettingsManager.kt
+   M: <init>, loadSecurityAndProjectSettings
+   F: _conversationError, _globalSecuritySettings, _globalSettingsError, _isGlobalSettingsLoading, _isProjectsLoading, _projectsList, agyHubClient, authPrefs, backendScope, globalSecuritySettings
+
+
+===== Agent · claude :: ai.antigem.data.agent.claude (114 non-nested classes with methods) =====
+## ClaudeTranscript  [153m]  src=ClaudeTranscript.kt
+   M: <init>, access$commandDisplay, access$errorTitle, access$getAGENT_ID_LINE$cp, access$getAGENT_MESSAGE$cp, access$getBLANK_LINES$cp, access$getContextTagRe$cp, access$getHANDBACK_NOTE$cp, access$getHARNESS_NOTE$cp, access$getIMAGE_FILE$cp, access$getLINKS_LINE$cp, access$getNOTIFICATION_HIDDEN$cp, access$getSHOWN_INPUT_TOOLS$cp, access$getSOURCES_REMINDER$cp, access$parseTime, access$plusUsage, access$providerErrorTitle, access$resultImages, access$slimInput, access$stripContextTags, access$toAttachment, access$toTokenUsage, access$toolOutput, addCliText, addError, addLocalCommandOutput, addNotice, addSystemCard, addSystemCard$default, addUserTurn, agentResultText$app, applyEntry, applyHistory, applyLive, applyToolResult, assistantMessage, beginAssistantTurn, blockKey, cliNoteCardText$app, commandDisplay
+   F: AGENT_ID_LINE, AGENT_MESSAGE, BASH_EXIT_CODE, BLANK_LINES, Companion, DESCRIBED_KEYS, HANDBACK_NOTE, HARNESS_NOTE, HIDDEN_TOOLS, IMAGE_FILE
+## ClaudeChatBackend  [75m]  src=ClaudeChatBackend.kt
+   M: <init>, appCommand, applyChatDefaults, applyControl, applyControl$default, applyInfo, approvePlan, buildBlocks, checkpointKey, clearStartupNotice, connect, defaultWorkspaceUri, dequeue, detach, detachLocked, dropQueued, editMessage, effortName, emitNow, endCompactingNotice, ensureConnected, failReplies, finishReplay, getAPP_COMMANDS, getEffort, getModel, getThinking, hasOlderHistory, isOnDisk, loadAndAttach, loadAndAttach$default, loadMessages, loadOlder, modelLabel, notePage, publishModels, publishQueue, refreshContextUsage, refreshInfo, refreshProviders
+   F: Companion, HIDDEN_COMMANDS, IMAGE_TYPES, _activeModel, _appliedEffort, _availableModels, _cacheInfo, _contextUsage, _controlMessages, _conversationError
+## ClaudeBridgeClient  [50m]  src=ClaudeBridgeClient.kt
+   M: <init>, access$getBridge$p, access$getJsonType$p, access$url, addMcpServer-gIAlu-s, archive-0E7RQCE, autoMemory-gIAlu-s, autoMemoryQuery, cancelLogin-gIAlu-s, cliJob-IoAF18A, delete-gIAlu-s, deleteAutoMemory-0E7RQCE, deleteProvider-gIAlu-s, expandSubagentRuns, fetchFormModels-0E7RQCE, fork-BWLJW6A, getSlowClient, history-yxL6bBk, history-yxL6bBk$default, importSettingsProvider-IoAF18A, info-0E7RQCE, listSessions-IoAF18A, loginState-gIAlu-s, logout-IoAF18A, mcpServers-gIAlu-s, memory-0E7RQCE, memoryQuery, pluginAction-0E7RQCE, plugins-IoAF18A, providers-IoAF18A, removeMcpServer-BWLJW6A, rename-0E7RQCE, restartProviderSessions-gIAlu-s, restartSession-gIAlu-s, rewind-0E7RQCE, sandbox-IoAF18A, saveMemory-BWLJW6A, saveProvider-gIAlu-s, saveSettings-gIAlu-s, setMcpServerEnabled-BWLJW6A
+   F: bridge, jsonType, slowClient$delegate, subagentParents
+## ClaudeConfigManager  [15m]  src=ClaudeConfigManager.kt
+   M: <init>, addMcp, loadMcp, loadMcpNow, loadSettings, pluginAction, pluginActionDone, rules, saveSettings, saveSettings$default, setMcpOp, setSandboxEnabled, setValue, uninstallInfo-IoAF18A, updatePermissions
+   F: _autoMemory, _cliJob, _mcpAddError, _mcpLoading, _mcpOps, _mcpServers, _memory, _messages, _pluginOps, _plugins
+## ClaudeVoiceTranscriber  [10m]  src=ClaudeVoiceTranscriber.kt
+   M: <init>, cancelTranscriptionSession, getLatestAmplitude, getScope, pauseTranscriptionSession, report, resumeTranscriptionSession, startTranscriptionSession, stopAudio, stopTranscriptionSession
+   F: Companion, _latestAmplitude, audioRecord, callbacks, client, closed, committedText, language, latestAmplitude, paused
+## ClaudeStatus  [7m]  src=ClaudeStatus.kt
+   M: $values, <init>, getDotColor-0d7_KjU, getLabel, isBlocking, valueOf, values
+   F: $VALUES, BRIDGE_OFFLINE, BRIDGE_OUTDATED, CHECKING, ERROR, NOT_INSTALLED, READY, SIGNED_OUT, SIGNING_IN, colorHex
+## ClaudeModelsMapping  [6m]  src=ClaudeProtocol.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: context_field, id_field, limit_param, list_path, max_output_field, more_field, name_field, next_field, page_param, page_size
+## ClaudeProvider  [6m]  src=ClaudeProtocol.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: $childSerializers, api_key, api_key_hint, auth_mode, base_url, default_context, default_max_output, disable_betas, extra_env, headers
+## ClaudeProviderModel  [6m]  src=ClaudeProtocol.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: can_think, context_length, id, max_output_tokens, name, thinking_budget, thinking_mode
+## ClaudeAccountManager  [5m]  src=ClaudeAccountManager.kt
+   M: <init>, cancelLogin, refreshStatus, refreshUsage, startLogin
+   F: _checking, _failure, _isBusy, _isRefreshingUsage, _login, _messages, _status, _statusError, _usage, _usageError
+## ClaudePluginEntry  [5m]  src=ClaudeProtocol.kt
+   M: <init>, equals, getKey, hashCode, toString
+   F: category, description, enabled, id, marketplace, name, pluginId, scope, version
+## BridgeConfigFrame  [4m]  src=ClaudeProtocol.kt
+   M: <init>, equals, hashCode, toString
+   F: crew, cwd, effort, fork_from, model, permission_mode, resume_session_at, thinking, type
+## BridgeFrame  [4m]  src=ClaudeProtocol.kt
+   M: <init>, equals, hashCode, toString
+   F: data, error, event, exit_code, seq, state, type
+## BridgeSessionState  [4m]  src=ClaudeProtocol.kt
+   M: <init>, equals, hashCode, toString
+   F: buffer_start_seq, busy, history_offset, live, next_seq, pending_turns
+
+
+===== Agent · codex :: ai.antigem.data.agent.codex (26 non-nested classes with methods) =====
+## CodexChatBackend  [85m]  src=CodexChatBackend.kt
+   M: <init>, addLocalMcp-BWLJW6A, addRemoteMcp-BWLJW6A, answer, appCommand, applyModel, applyTitle, approve, attachmentInput, compact, conversationOf, createChatNow, createThread, createdSnapshot, customDefaultEffort, defaultWorkspaceUri, deny, detach, effortsOf, emitNow, emitSoon, fail, forkConversation, getConfig, getInstructions, handleFrame, handleNotification, hasOlderHistory, interrupt-gIAlu-s, limitsOf
+   F: Companion, TITLE_SCHEMA, _account, _availableModels, _cliJob, _conversationError, _conversations, _effort, _efforts, _isLoadingConversation
+## CodexTranscript  [76m]  src=CodexTranscript.kt
+   M: <init>, access$planKey, apply, apply$d, applyHistory, applyMeta, applyTurnFields, assistantMessage, attachmentsSuffix, errorTitle, fillFromJson, fingerprint, fingerprint$mixInt, fingerprint$mixLong, fingerprint$mixRef, fingerprint$mixStr, finishStreaming, getActiveTurnId, getAttachmentNames, getCompletedAt, getCreated, getDetailPending, getDurationMs, getError, getFingerprint, getId, getImages, getItems, getJson, getKey
+   F: Companion, UNSAFE_ID, USAGE_KEYS, awaitingStart, errorCards, localPrompts, made, model, threadId, turns
+## CodexBridgeClient  [23m]  src=CodexBridgeClient.kt
+   M: <init>, cliJob-IoAF18A, deleteProvider-gIAlu-s, execute, fetchProviderModels-gIAlu-s, importConfigProvider-0E7RQCE, post, providers-gIAlu-s, reply-0E7RQCE, restart-IoAF18A, rpc-BWLJW6A, rpc-BWLJW6A$default, rpcSized-yxL6bBk, rpcSized-yxL6bBk$default, saveProvider-gIAlu-s, startCliJob-0E7RQCE, status-IoAF18A, switchThread-0E7RQCE, testProvider-0E7RQCE, turnsMeta-gIAlu-s, uninstallInfo-IoAF18A, upload-BWLJW6A, url
+   F: Companion, bridge, client$delegate, jsonType
+## CodexProvider  [6m]  src=CodexProviders.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: $childSerializers, api_key, api_key_hint, base_url, config_id, default_context, env_key, headers, id, idle_timeout_sec
+## CodexProviderModel  [6m]  src=CodexProviders.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: $childSerializers, context_length, default_effort, detected, efforts, id, images, max_output_tokens, name
+## CodexState  [6m]  src=CodexChatBackend.kt
+   M: $values, <init>, getLabel, isBlocking, valueOf, values
+   F: $VALUES, CHECKING, DISABLED, ERROR, NOT_INSTALLED, OFFLINE, OUTDATED, READY, SIGNED_OUT, labelText
+## CodexPending  [5m]  src=CodexChatBackend.kt
+   M: <init>, equals, hashCode, isQuestion, toString
+   F: itemId, key, method, params, threadId, turnId
+## CliJobResponse  [4m]  src=CodexBridgeClient.kt
+   M: <init>, equals, hashCode, toString
+   F: error, job, success
+
+
+===== Agent · opencode :: ai.antigem.data.agent.opencode (20 non-nested classes with methods) =====
+## OpenCodeTranscript  [145m]  src=OpenCodeTranscript.kt
+   M: <init>, access$formatWait, access$getBACKGROUND_SUBAGENT$cp, access$getREAD_FOOTER$cp, access$getSKILL_TAG$cp, addError, answersOf, applyStored, applyTokens, assistant, assistantMessage, describeTool, describeTool$file, endTurn, errorTitle, findTool, fingerprint, fingerprint$mixBool, fingerprint$mixInt, fingerprint$mixLong, fingerprint$mixRef, fingerprint$mixStr, formCall, formToolId, formatWait, getAgent, getAttachmentNames, getAwaitingPermission, getBackgroundShell, getCacheRead
+   F: BACKGROUND_RESULT_TAG, BACKGROUND_SUBAGENT, Companion, MESSAGE_TYPES, READ_FOOTER, READ_HEADER, READ_TOOLS, SKILL_TAG, STORED_ORDER, SUBAGENT_TOOLS
+## OpenCodeChatBackend  [51m]  src=OpenCodeChatBackend.kt
+   M: <init>, applyTitle, checkpointKey, conversationOf, createdSnapshot, defaultWorkspaceUri, detach, emitNow, fail, hasOlderHistory, interrupt-gIAlu-s, isModelVisible, loadMessages, loadOlder, modelRefJson, permissionOf, providerOf, publishConversations, publishConversations$default, publishModels, refreshModels, refreshSessions, refreshSlashCommands, refreshStatus, reload, rememberedVariant, renameConversation, replyPermission, requestToolDetail, resync
+   F: Companion, _agent, _agents, _allModels, _availableModels, _cliJob, _connectedProviders, _conversationError, _conversations, _isLoadingConversation
+## OpenCodeBridgeClient  [36m]  src=OpenCodeBridgeClient.kt
+   M: <init>, activateCredential-gIAlu-s, addLocalMcp-BWLJW6A, addRemoteMcp-BWLJW6A, api-BWLJW6A, api-BWLJW6A$default, cancelOAuth-0E7RQCE, cliJob-IoAF18A, completeOAuth-BWLJW6A, connectExternal-BWLJW6A, connectKey-yxL6bBk, credentials-IoAF18A, crew-gIAlu-s, customProviders-IoAF18A, deleteCustomProvider-gIAlu-s, execute, fetchModels-yxL6bBk, forwardOAuthCallback-gIAlu-s, get-gIAlu-s, getSized-gIAlu-s, integrations-IoAF18A, mcpList-IoAF18A, mcpServers-IoAF18A, oauthStatus-0E7RQCE, post-0E7RQCE, post-0E7RQCE$default, removeCredential-gIAlu-s, removeMcp-gIAlu-s, restart-IoAF18A, saveCustomProvider-gIAlu-s
+   F: bridge, client$delegate, jsonType, streamClient$delegate
+## OpenCodeAuth  [9m]  src=OpenCodeAuth.kt
+   M: attempt, credentials, getConditions, getDefault, getHidden, getKey, methodTitle, queryParam, visibleFields
+   F: CODE
+## OpenCodeTranscriptKt  [7m]  src=OpenCodeTranscript.kt
+   M: a, bool, dbl, long, o, obj, str
+   F: OpenCodeJson
+## OpenCodeCustomModel  [6m]  src=OpenCodeBridgeClient.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: context_length, detected, id, images, max_output_tokens, name, no_tools, reasoning
+## OpenCodeState  [6m]  src=OpenCodeChatBackend.kt
+   M: $values, <init>, getLabel, isBlocking, valueOf, values
+   F: $VALUES, CHECKING, DISABLED, ERROR, NOT_INSTALLED, OFFLINE, OUTDATED, READY, labelText
+## CliJobResponse  [4m]  src=OpenCodeBridgeClient.kt
+   M: <init>, equals, hashCode, toString
+   F: error, job, success
+
+
+===== Agent · dsh :: ai.antigem.data.agent.dsh (36 non-nested classes with methods) =====
+## DshChatBackend  [78m]  src=DshChatBackend.kt
+   M: <init>, answer, applyChatModel, applyTitle, applyTitle$default, approve, attachmentBlock, catchUp, commandOf, conversationOf, createChatNow, defaultModelId, defaultWorkspaceUri, deny, detach, drainQueue, effortsOf, emitNow, emitSoon, ensureCreated, ensureStarted, fail, fallbackModels, getAttachments, getId, getText, handleFrame, handleNotification, hasOlderHistory, interrupt-gIAlu-s
+   F: Companion, DSH_COMMANDS, FACT_EVENTS, HIDDEN_USER_KINDS, IMAGE_TYPES, LEADING_HIDDEN, _approvalMode, _approvals, _availableModels, _cliJob
+## DshTranscript  [61m]  src=DshTranscript.kt
+   M: <init>, answeredQuestion, answeredQuestion$quote, argText, args, attachmentsSuffix, callIdsOf, cleanDiff, clearLive, confirm, editDiff, errorTitle, getAborted, getAttachmentNames, getClientId, getContent, getCreated, getEnded, getErrorName, getErrorReason, getEvents, getFingerprint, getG, getId, getImages, getKey, getLive, getMessageId, getMeta, getPreview
+   F: Companion, EXIT_CODE, NOTICE_KINDS, PATCH_FILE, UNSAFE_ID, VISIBLE, argsCache, compactPending, errorCards, events
+## DshBridgeClient  [50m]  src=DshBridgeClient.kt
+   M: <init>, answer, approvals-IoAF18A, approvalsOf, archiveSession-0E7RQCE, base, cancel-gIAlu-s, cancelPluginInstall-gIAlu-s, checked, cliJob-IoAF18A, config-IoAF18A, deleteSession-gIAlu-s, enc, event-0E7RQCE, execute, fetchModels-0E7RQCE, get, inspectPlugin-gIAlu-s, installPlugin-BWLJW6A, models-gIAlu-s, pluginVersions-gIAlu-s, plugins-IoAF18A, pluginsAnswer, post, post$default, providerBody, removePlugin-gIAlu-s, renameSession-0E7RQCE, reply-0E7RQCE, restart-IoAF18A
+   F: bridge, client$delegate, jsonType
+## DshSettings  [11m]  src=DshSettings.kt
+   M: <init>, customKeyEnv, load, refresh, save, saveCustomProviders, saveMcp, saveNow-gIAlu-s, setDefaultModel, setKey, setWeb
+   F: Companion, THINKING_LEVELS, _config, _error, _pluginEvents, _restartPending, client, config, error, onProvidersChanged
+## DshPending  [8m]  src=DshChatBackend.kt
+   M: <init>, equals, getCallId, getPlanReview, getToolName, hashCode, isQuestion, toString
+   F: key, method, params, sessionId
+## DshCustomModel  [6m]  src=DshBridgeClient.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: $childSerializers, context, effort_values, efforts, id, images, max_tokens, name
+## DshMcpServer  [6m]  src=DshBridgeClient.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: $childSerializers, args, command, cwd, disabled, env, headers, name, transport, url
+## DshState  [6m]  src=DshChatBackend.kt
+   M: $values, <init>, getLabel, isBlocking, valueOf, values
+   F: $VALUES, CHECKING, DISABLED, ERROR, NOT_INSTALLED, OFFLINE, OUTDATED, READY, labelText
+
+
+===== Teams :: ai.antigem.data.teams (45 non-nested classes with methods) =====
+## TeamCore  [60m]  src=TeamCore.kt
+   M: <init>, afterTurn, askGlobalToolsOnce, bump$app, chat, chats, cleanName, countTurn, createGroup-0E7RQCE, createMember-IoAF18A, createTeam-BWLJW6A, deleteMember, dm, dm$default, dmTopics, getAbout, getAccess, getAgent, getApp$app, getDb$app, getEffort, getEngine$app, getFiles, getFolder, getLook, getModel, getName, getRole, getSoul, getVm$app, getWorkEffort, getWorkModel, globalAllowed$app, health, hiddenSnapshot
+   F: INSTANCE, _company, _members, _pending, _teams, _version, app, attached, blocked, blockingError
+## TeamsDb  [52m]  src=TeamsDb.kt
+   M: <init>, addActivity, addActivity$default, addGrowth, addLife, addLife$default, addLine, addSignal, addSignal$default, chat, chatOf, chats, deleteChat, growthOf, int, lastGrewId, lastLifeSeq, lifeSince, line, lineOf, lines, long, markDelivered, onConfigure, onCreate, onUpgrade, pendingLetters, putChat, putRoutine, putSession, putTask, resolveNeed, routine, routineOf, routines
+   F: Companion, SCHEMA_V1
+## TaskEngine  [34m]  src=TaskEngine.kt
+   M: <init>, ancestorsOf, answer, cancel, cardText, create-IoAF18A, dispatchIfReady, failed, getC, getCardChat, getDoneWhen, getNeeds, getParent, getRequester, getRequesterSession, getReviewer, getRoutineId, getTitle, getUserWords, guard, nameOf, now, ownerFinished, qaLine, reassign-gIAlu-s, refreshCards, reportOf, retry, reviewVerdict, settle, statusWord, stopTree, titleOf, update
+   F: failsInRow
+## Growth  [30m]  src=Growth.kt
+   M: <init>, chatWhere, data, data$default, describe, facts, feedbackFor, fileLabel, getAt, getC, getReviews, getTrees, grew, history, importAgentMemory-IoAF18A, journal, name, onDmMessage, pendingFeedback, praise, react, read$app, resetGrowth, sectionOf, statsLine, tellWrong, undo-IoAF18A, whereOf, write$app, writeLesson
+   F: FEEDBACK, INSTANCE, facts
+## EngineRunner  [27m]  src=EngineRunner.kt
+   M: <init>, applyOpenCodeAgent, attach, claudeSetup, codexSetup, ensureAgyTools, ensureDshTools, getAccess, getBaseUrl, getDeviceHeaders, getEffort, getFolder, getHub, getKey, getModel, getPersona, getSessionId, getToken, headersJson, newClaude, newCodex, newDsh, newOpenCode, personaInMessage, removeOpenCodeAgent, rule, start
+   F: Companion, app, hub$delegate, scope, vm
+## ChatEngine  [22m]  src=ChatEngine.kt
+   M: <init>, getAddressed, getC, getEveryone, getHops, getLines, getQueue, getSpeaking, getUserSeq, hold, next, note, note$default, onMemberSpoke, postUser, publish, setHops, setLines, setSpeaking, startRound, startRound$lambda$2, unavailable
+   F: INSTANCE, _queued, _speaking, queued, rounds, speaking
+## TeamTurns  [17m]  src=TeamTurns.kt
+   M: <init>, afterTurn, carryOver, clip, dm, dm$default, getC, getError, getNativeId, getStatus, healthy, lock, notesFor, startOnScreen, summarize, topicName, watchScreenTurn
+   F: INSTANCE
+## TeamFiles  [17m]  src=TeamFiles.kt
+   M: <init>, getCompanyFile, getMembersDir, getTeamsDir, getYouFile, memberDir, readCompany, readCompany$lambda$0, readJson, readMemberFile, readTeamNotes, readText, readYou, teamDir, writeMember, writeMemberFile, writeTeam
+   F: Companion, root
+## TeamNotifier  [15m]  src=TeamNotifier.kt
+   M: clear, clearNeeds, ensureChannel, getAt, getName, getText, isQuiet, isQuiet$mins, morningTick, onCore, onLine, postAwaySummary, postSummary, replyAction, tick
+   F: folded, heldNeeds, heldUpdates, lastPosted, posts, unseen, wasQuiet
+## RoutineSchedule  [15m]  src=RoutineSchedule.kt
+   M: dayAt, describe, fits, format, fromWords, fromWords$default, getAt, getDays, getHours, getMinute, hhmm, minuteOf, next, parse, roundMinute
+   F: DAY_KEYS, DAY_WORDS, everyHoursRe, inRe, timeRe
+## Scheduler  [12m]  src=Scheduler.kt
+   M: <init>, continueHeld, dropHeld, getC, isHeld, kick, placeOf, publishHeld, stopTask, stopTurn, tick, userWork
+   F: INSTANCE, _held, held, kicks, released, running, runningChat, started, startedAt
+## TurnRunner  [12m]  src=TurnRunner.kt
+   M: <init>, copy, copy$default, finish, getError, getNoProgressMs, getPollMs, getSettleMs, getStartGraceMs, getText, run, run$default
+   F: INSTANCE
+## TeamNeeds  [10m]  src=Needs.kt
+   M: add, add$default, answer, getC, getId, getKind, getMemberId, getText, getWhy, reload
+   F: _items, items
+## GrowthText  [9m]  src=GrowthText.kt
+   M: addUnder, appendLine, clip, feedbackBlock, isCorrection, lineCount, linesOf, mergeBack, removeLine
+   F: correctionStart, notCorrection
+
+
+===== Jarvis :: ai.antigem.data.jarvis (18 non-nested classes with methods) =====
+## JarvisController  [163m]  src=JarvisController.kt
+   M: <init>, addLog, addTimer, agentLabel, agentOfChat, agyOffscreenPerms, agyPerms, agyRisk, agySummary, allPending, allPending$add, announce, answerTaskQuestion, ask, ask$default, autoSendFor, bashRisk, buildCarry, buildCarry$default, canResolve, cancelByPhrase, cancelCapture, cancelListening, cancelTimer, checkUsageLow, claudePerms, claudePerms$default, codexPerms, collectPermissions, collectQuestions
+   F: CLAUDE_EFFORT_LEVELS, CODEX_EFFORT_LEVELS, INSTANCE, JARVIS_PREFIXES, _autoSendNow, _heard, _holding, _keepAwake, _log, _mcpProblem
+## JarvisMcp  [98m]  src=JarvisMcp.kt
+   M: <init>, agentArg, agentName, ago, appGuide, bool, call, choice, claudeOnScreen, cleanText, convJson, effortArg-0E7RQCE, error, findModel, findProject, findRepo, foreign, friendlyStatus, getAbout, getChat, getConfig, getConfig$agents, getConfig$agy, getConfig$claude, getGet, getKey, getOwn, getReadOnly, getSet, getSetting
+   F: ACTING, INSTANCE, P, TALK_ONLY, chatId, limit, managerId, offset, polls, settings$delegate
+## JarvisTasks  [55m]  src=JarvisTasks.kt
+   M: <init>, agyBusy, agyPendingOf, check, claudeTaskBackends, clearAgyPending, close, cutEnd, ensureBackend, ensureCodexBackend, ensureDshBackend, ensureOpenCodeBackend, find, fullReply, getActive, getAdopted, getAgent, getCreatedAt, getFollowUps, getGoal, getHub, getId, getNote, getOwner, getProgressAt, getProject, getReported, getResult, getResultChars, getSeenRunning
+   F: INSTANCE, _anyActive, _tasks, agyCheckedAt, agyPending, anyActive, app, attachedAt, claudeBackends, codexBackends
+## JarvisManagers  [46m]  src=JarvisManagers.kt
+   M: <init>, agentOfKey, ago, brief, get, getAgent, getAutopilot, getBootFor, getCreatedAt, getDoneWhen, getGoal, getKey, getLastSentAt, getMission, getModel, getN, getName, getNote, getNotes, getNudges, getProject, getRole, getSpeak, getStatus, getSteps, getTeams, getText, getUpdatedAt, isTextManager, known
+   F: INSTANCE, _managers, _status, managers, sessionOwner, sharedSessions, sp, status
+## JarvisEvents  [31m]  src=JarvisEvents.kt
+   M: <init>, attr, drain, format, getAt, getBatch, getBody, getKey, getKind, getMessagesBefore, getReplyChars, getRisk, getTaskId, getTitle, guard, handling, inner, isWaitCommand, isWaitTool, kindWord, label, loop, markSpoke, onTextTurnEnded, ownsActive, pending, post, takeGuardNote, tick, toXml
+   F: INSTANCE, agyCheckedAt, attrRe, busyBefore, droppedVoiceNotice, eventRe, guardNotes, holdVoiceUntil, idleSince, inFlight
+## JarvisVoice  [19m]  src=JarvisVoice.kt
+   M: <init>, abandonFocus, access$getScope$p, access$setPlayer$p, chunks, clean, deviceVoices, ensureTts, finishUtterance, getDone, holdMedia, playBytes, playOne, playOnline, requestFocus, speak, speakAndroid, stop, stopPulse
+   F: INSTANCE, _lastError, _lastSpoken, _level, _speaking, app, current, focusRequest, holdListener, holdRequest
+## JarvisSkill  [18m]  src=JarvisSkill.kt
+   M: <init>, catalog, getCommandGuideVersion, getGuideVersion, getManagerVersion, getVersion, guide, install-gIAlu-s, isInstalled, liveContext, managerPreamble, personaLine, personaText, policyText, profileHash, profileSection, skillDir, skillMarkdown
+   F: INSTANCE, commandGuideVersion$delegate, guideVersion$delegate
+## JarvisDriver  [16m]  src=JarvisDriver.kt
+   M: <init>, agentOf, getHub, getVm, isBusy, lastReply, liveMessages, newClaude, newCodex, newDsh, newOpenCode, onScreen, release, runningTool, send-0E7RQCE, stop
+   F: INSTANCE, claude, codex, dsh, hub$delegate, openCode
+## JarvisPhrases  [12m]  src=JarvisPhrases.kt
+   M: <init>, cancelPhrases, format, getSize, isRisky, match, match$consider, normalize, parse, saidOnItsOwn, sendPhrases, startsWithAny
+   F: INSTANCE, SUGGESTED_CANCEL, SUGGESTED_SEND, SUGGESTED_SHORTCUTS, address, common, connectors, politeEnd, trailing, wordRegex
+## JarvisService  [12m]  src=JarvisService.kt
+   M: <init>, acquireWakeLock, ensureChannel, enterForeground, notification, notification$action, notification$locked, onBind, onDestroy, onHeadsetClick, onStartCommand, startMediaSession
+   F: Companion, clickJob, clicks, foreground, job, lock, pending, running, scope, session
+## AndroidSpeechTranscriber  [10m]  src=AndroidSpeechTranscriber.kt
+   M: <init>, begin, cancelTranscriptionSession, destroy, getLatestAmplitude, listen, pauseTranscriptionSession, resumeTranscriptionSession, startTranscriptionSession, stopTranscriptionSession
+   F: _amp, active, app, language, lastPartial, latestAmplitude, listener, main, onError, onFinal
+## JarvisPreferences  [8m]  src=JarvisPreferences.kt
+   M: <init>, addChatId, getAgentKind, getValue, init, isJarvisChat, pref, removeChatId
+   F: INSTANCE, _chatIds, aboutUser, agent, all, allowSettingChanges, announceDone, announceOffscreenOnly, announceSummary, announceUsageLow
+
+
+===== Voice :: ai.antigem.data.voice (12 non-nested classes with methods) =====
+## AgyVoiceCall  [50m]  src=AgyVoiceCall.kt
+   M: end, fail, fail$default, getClient, getCloseCode, getCloseReason, getConnectedAt, getConversationId, getEnd, getEndRequested, getFramesIn, getHandshake, getJob, getLanguage, getLastFailure, getLastFrame, getLinkRetries, getLog, getMuted, getOpenedAt, getPhase, getPlanModel, getPlayer, getRoute, getServerStopping, getSpeaker, getStartedAt, getStartedAtWall, getVoice, getWs
+   F: _conversationMoved, _micLevel, _state, _voiceLevel, carryLog, client$delegate, conversationMoved, healthClient$delegate, lastStart, lineKeys
+## AgyVoicePreferences  [11m]  src=AgyVoicePreferences.kt
+   M: acceptLanguage, getLanguages, getVoices, hubKey, init, languageLabel, readCallChats, rememberCallChat, setCaptions, setVoice, voiceOf
+   F: _bubble, _captions, _language, _picked, _speaker, _speed, _voice, bubble, captions, language
+## AgyVoiceCallService  [7m]  src=AgyVoiceCallService.kt
+   M: <init>, ensureChannel, notification, notification$action, onBind, onDestroy, onStartCommand
+   F: Companion, job, lastStartId, scope, wakeLock
+## VoiceChatRecord  [7m]  src=AgyVoiceChats.kt
+   M: <init>, equals, getDurationMs, getStartedAtMs, getStoppedAtMs, hashCode, toString
+   F: $childSerializers, lines, startedAt, stoppedAt
+## VoiceCallLauncher  [6m]  src=VoiceCallLauncher.kt
+   M: launch, openApp, publishShortcut, reportFailure, requestAddTile, shortcut
+   F: _appVisible, _pending, appVisible, pending, scope
+## VoiceCallTileService  [5m]  src=VoiceCallTileService.kt
+   M: <init>, onClick, onClick$lambda$0, onStartListening, showState
+   F: Companion
+## AgyVoice  [4m]  src=AgyVoicePreferences.kt
+   M: <init>, equals, hashCode, toString
+   F: core, deep, glint, name, tone
+## AgyVoicePreview  [4m]  src=AgyVoicePreview.kt
+   M: fetch, getClient, play, stop
+   F: _loading, _playing, client$delegate, job, loading, nextSample, player, playing, scope
+## VoiceChatLine  [4m]  src=AgyVoiceChats.kt
+   M: <init>, equals, hashCode, toString
+   F: role, text, time
+## VoiceChatsResponse  [4m]  src=AgyVoiceChats.kt
+   M: <init>, equals, hashCode, toString
+   F: $childSerializers, chats
+
+
+===== Net capture :: ai.antigem.data.netcap (26 non-nested classes with methods) =====
+## ApiDraft  [58m]  src=ApiClient.kt
+   M: <init>, getAuthClientId, getAuthClientSecret, getAuthIn, getAuthKey, getAuthPassword, getAuthScope, getAuthToken, getAuthTokenUrl, getAuthType, getAuthUser, getAuthValue, getBodyContentType, getBodyFile, getBodyMode, getBodyRaw, getDirty, getDocs, getFollowRedirects, getGqlQuery, getGqlVariables, getMethod, getName, getPreScript, getSavedJson, getTestScript, getTimeoutMs, getUrl, getVerifyTls, load
+   F: authClientId$delegate, authClientSecret$delegate, authIn$delegate, authKey$delegate, authPassword$delegate, authScope$delegate, authToken$delegate, authTokenUrl$delegate, authType$delegate, authUser$delegate
+## NetcapManager  [48m]  src=NetcapManager.kt
+   M: <init>, agentsMayStart, alive, apiGet, bundled, dataDir, dnsServers, download, engineInstalled, ensureBinary, ensureStarted, getApps, getDownloadHttp, getDownloadTotal, getDownloaded, getError, getPinned, init, isRunning, lastLogLines, onMessage, onMessage$lambda$2, onMessage$lambda$4, onMessage$lambda$6, owner, p, procNetUid, proxyMcp, randomHex, reply
+   F: INSTANCE, _state, appContext, connected, control, controlName, dnsWatch, downloadHttp$delegate, enginePid, http
+## NetcapCert  [29m]  src=NetcapCert.kt
+   M: <init>, androidName, bootTime, buildModule, buildModule$lambda$0$put, certPem, dir, exec, install-0E7RQCE, installForBrowsers-0E7RQCE, installIntent, installModule-0E7RQCE, installScriptFor, installedAtElapsed, installedThisBoot, isTrusted, key, load, openFirst, remove-0E7RQCE, removeForBrowsers-0E7RQCE, removeModule-0E7RQCE, rootFailure$app, runRoot$app, runRoot$app$default, save, trust, userInstalled, x509
+   F: INSTANCE, NS_FUNCS
+## NetcapRootCapture  [17m]  src=NetcapRootCapture.kt
+   M: <init>, bootTime, clearMark, getUid, groups, mode, prefs, rulesMaybeOn, runStop-0E7RQCE, setMode, sh, start-BWLJW6A, startPreview, startScript, stop-0E7RQCE, stopAsync, stopScript
+   F: INSTANCE, _clear, clear, common, lock, scope, watchdog
+## NetStore  [15m]  src=NetStore.kt
+   M: <init>, apply, applyLocked, clearAll, delete, indexOf, liveLoop, loadFirst, loadPaused, mark, mark$default, pauseCapture, reload, restart, unwatch
+   F: INSTANCE, _connected, _error, _filter, _frozen, _held, _loading, _paused, _rows, _sort
+## NetcapVpnService  [11m]  src=NetcapVpnService.kt
+   M: <init>, begin, closeTunnel, notification, notification$default, onDestroy, onRevoke, onStartCommand, shutdown, waitForVpnNetwork, watchNetwork
+   F: Companion, apps, netCallback, pendingStart, restartScope, rootActive, rootMode, running, scope, statsJob
+## ApiRow  [9m]  src=ApiClient.kt
+   M: <init>, getFile, getKey, getOn, getSecret, getType, getValue, json, json$default
+   F: Companion, file$delegate, key$delegate, on$delegate, secret$delegate, type$delegate, value$delegate
+## NetRow  [9m]  src=NetcapApi.kt
+   M: <init>, copy, copy$default, equals, getPathAndQuery, getUrl, hashCode, isHttp, toString
+   F: Companion, app, color, done, error, flags, host, http, id, kind
+## NetcapPausedNotice  [7m]  src=NetcapPausedNotice.kt
+   M: getApp, getId, getMethod, getPhase, getUrl, update, update$act
+   F: last
+## NetRule  [6m]  src=NetcapApi.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: Companion, enabled, hits, id, match, name, phase, priority, raw, type
+
+
+===== Mini apps :: ai.antigem.data.miniapps (20 non-nested classes with methods) =====
+## MiniAppPermissions  [45m]  src=MiniAppPermissions.kt
+   M: accessText, all, allows, canonical, checkLoopback, checkNetwork, covers, covers$accessWithin, covers$ints, covers$strs, describe, getAccess, getBLOCKED_PORTS, getName, getRoot, getSharedRoot, getSource, grantPrefs, grants, hasFileGrant, intersectAccess, isBroadFolder, isGranted, isHomeDotPath, isLoopbackHost, isProtected, isRoot, isStartupPath, isSymlink, missingRequired
+   F: APP_ID, STARTUP_DIRS, STARTUP_FILES, sharedRoot$delegate
+## MiniAppScheduler  [43m]  src=MiniAppScheduler.kt
+   M: <init>, alarmIntent, arm, canExact, cancelReminder, cancelTask, cancelTaskWork, dayOf, db, disarm, duration, finishedOnce, fireReminder, fireReminder$default, fireTask, fireTask$default, forgetApp, getApp, getD, getExact, getI, getId, getN, getNext, getRule, getTimeOfDay, hhmmOf, listReminders, listTasks, onAlarm$app
+   F: DAY_NAMES, HHMM, INSTANCE, db, io
+## MiniAppIdb  [26m]  src=MiniAppIdb.kt
+   M: <init>, armWatchdog, bound, conflict, drain, dropDb, encNum, failure, getPageId, getParams, getReply, getTx, getType, handle, info, inject, open, put, query, range, rollback, run, runOp, setTouched, str, unwrap
+   F: Companion, SCHEMA, active, db, dbFile, ended, queue, watchdogArmed, worker
+## MiniApps  [24m]  src=MiniApps.kt
+   M: <init>, appsDir, copyAssetDir, dataDir, dataRoot, devFolders, devMode, filesDir, find, home, iconBitmap, normalizeAccess, parse, parseColor, parsePermissions, parsePermissions$add, parsePermissions$add$default, parsePermissions$mcpServer, parsePermissions$storage, parseRequired, scan, sharedGroup, sharesData, syncAssetDir
+   F: ID_RE, KNOWN_PERMISSIONS, cached, conflicts, problems
+## MiniAppInstaller  [22m]  src=MiniAppInstaller.kt
+   M: <init>, appDir, getBlocked, getDeveloper, getFiles, getId, getInstalledAt, getKind, getPkg, getPrevious, getVersionCode, install, isIntact, packageFile, plan, record, records, registryFile, root, save, shareablePackage, uninstall
+   F: INSTANCE, cache, verifiedCache
+## MiniAppSigning  [21m]  src=MiniAppSigning.kt
+   M: createKey, fingerprint, hasKey, importKey, importKey$lambda$0, keyInfo, loadKey, looksLikePackage, packageFiles$walk, pbkdf2, prefs, publicKey, safePath, sha256Hex, shortFingerprint, skip, store, verify, verify$lambda$2$bytes, versionCode, wrapKey
+   F: ID_RE
+## MiniAppNotify  [16m]  src=MiniAppNotify.kt
+   M: bitmap, broadcastIntent, cancel, channelId, createChannel, deleteChannel, ensureDefaultChannels, flags, forgetApp, id, launchIntent, nm, refreshAfterReply$app, show, tagOf, time
+   F: lastShown
+## MiniAppMcpAccess  [12m]  src=MiniAppMcpAccess.kt
+   M: allows, askByDefault, askByDefault$default, askSwitch, isReadOnly, isSensitive, isSensitiveTool, permissionFor, prefs, servers, setAsk, stored
+   F: BLOCKED, NEVER_TOOLS, READ_ONLY, WRITE_GUARDED
+## MiniAppNet  [12m]  src=MiniAppNet.kt
+   M: check, client, cookies, error, fetchBytes, fetchBytes$default, forgetApp, getBase, guessMime, isLocalAddress, systemClient, ua
+   F: ERUDA, base$delegate, calls, clients, cookieInterceptor, guard, hostGuard, jars, ownAddresses, sockets
+## MiniAppRuntime  [12m]  src=MiniAppRuntime.kt
+   M: broadcast, broadcast$default, clearData, deliverIntent, deliverNotificationEvent, getIdb, getKv, getPages, getWatcher, queueEvent, setWatcher, state
+   F: pendingEvents, states
+
+
+===== Private space :: ai.antigem.data.privatespace (18 non-nested classes with methods) =====
+## PrivateSpace  [37m]  src=PrivateSpace.kt
+   M: <init>, aad, bioEnableCipher, clearBio, clearClipboardNow$app, copySecret, deviceFile, dismissNotice, edit, erase, init, isPrivateClip, keyFromPassword, keyFromRecovery, keysTampered, lock, onPageShown, onUnlocked, openWith, persistNow, pinLockedOut, prevFile, publishQuick, readJson, readSpaceFile, recoveryBox, registerScreenOff, requireUnlocked, rewrapPassword, saveDevice
+   F: MASTER_EVERY_CHOICES, _items, _needsNewPassword, _pageShows, _quick, _settings, _status, appContext, autoLockJob, autoPromptArmed
+## SpaceCrypto  [15m]  src=SpaceCrypto.kt
+   M: <init>, b64, getIterations, getMemoryKiB, getParallelism, getSalt, hkdf, hkdf$default, newRecoveryKey, normalizeRecoveryKey, open, passwordKey, randomBytes, seal, unb64
+   F: INSTANCE, random
+## PasswordTools  [11m]  src=SpaceTools.kt
+   M: generate, getAvoidSimilar, getDigits, getLength, getLower, getScore, getSymbols, getUpper, masterPasswordOk, pinOk, strength
+   F: common, commonPins, random
+## SpaceItem  [7m]  src=SpaceModel.kt
+   M: <init>, copy, copy$default, equals, getInTrash, hashCode, toString
+   F: Companion, createdAt, deletedAt, favorite, fields, history, id, notes, tags, title
+## SpaceField  [6m]  src=SpaceModel.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: Companion, id, key, kind, label, value
+## SpacePayload  [5m]  src=SpaceModel.kt
+   M: <init>, equals, hashCode, toJson, toString
+   F: Companion, items, settings
+## MergeResult  [4m]  src=SpaceModel.kt
+   M: <init>, equals, hashCode, toString
+   F: added, unchanged, updated
+## QuickNotice  [4m]  src=PrivateSpace.kt
+   M: $values, <init>, valueOf, values
+   F: $ENTRIES, $VALUES, FINGERPRINT_CHANGED, KEYS_TAMPERED, PIN_OUTSIDE_TRIES
+## QuickUnlockState  [4m]  src=PrivateSpace.kt
+   M: <init>, equals, hashCode, toString
+   F: bioEnabled, masterDue, masterEveryDays, notice, noticeCount, pinEnabled, pinLength, pinOutsideTries, pinTriesLeft
+## SpaceFieldKind  [4m]  src=SpaceModel.kt
+   M: $values, <init>, valueOf, values
+   F: $ENTRIES, $VALUES, Companion, MULTILINE, SECRET, SECRET_MULTILINE, TEXT, TOTP, URL, id
+
+
+===== Local LLM :: ai.antigem.data.localllm (10 non-nested classes with methods) =====
+## LocalLlmEngine  [32m]  src=LocalLlmEngine.kt
+   M: <init>, engineFor, engineFor$create, generate, generateLocked, getBackend, getConsumed, getContext, getConversation, getEngine, getImages, getKey, getLastUsed, getLoading, getMaxTokens, getMessages, getModel, getModelPath, getRole, getRuntimePath, getSlotId, getSlots, getThinking, getVision, loadRuntime
+   F: _state, idleJob, loaded, lock, runtimeLoaded, scope, state, stopLoading
+## LocalLlmBridgeClient  [15m]  src=LocalLlmBridgeClient.kt
+   M: <init>, addCustom-BWLJW6A, call-BWLJW6A, call-BWLJW6A$default, cancel-gIAlu-s, delete-gIAlu-s, download-gIAlu-s, execute, installRuntime-IoAF18A, removeRuntime-IoAF18A, setBackend-gIAlu-s, setContext-0E7RQCE, setHfToken-gIAlu-s, status-IoAF18A, url
+   F: bridge, json, jsonType
+## ContextBody  [4m]  src=LocalLlmBridgeClient.kt
+   M: <init>, equals, hashCode, toString
+   F: context
+## CustomBody  [4m]  src=LocalLlmBridgeClient.kt
+   M: <init>, equals, hashCode, toString
+   F: context, name, url
+## LocalLlmDownload  [4m]  src=LocalLlmBridgeClient.kt
+   M: <init>, equals, hashCode, toString
+   F: done, error, running, total
+## LocalLlmModel  [4m]  src=LocalLlmBridgeClient.kt
+   M: <init>, equals, hashCode, toString
+   F: audio, context, custom, default_context, description, download, gated, id, images, installed
+## LocalLlmRuntime  [4m]  src=LocalLlmBridgeClient.kt
+   M: <init>, equals, hashCode, toString
+   F: abi, download, installed, path, size, supported, version
+## LocalLlmStatus  [4m]  src=LocalLlmBridgeClient.kt
+   M: <init>, equals, hashCode, toString
+   F: $childSerializers, backend, error, hf_token, models, runtime, success
+
+
+===== Checkpoints :: ai.antigem.data.checkpoint (11 non-nested classes with methods) =====
+## ProjectCheckpoints  [33m]  src=ProjectCheckpoints.kt
+   M: <init>, beforeTurn, beforeTurn$default, beforeTurnInBackground, bind, call-0E7RQCE, delete-hUnOzRk, delete-hUnOzRk$default, diff-BWLJW6A, enc, encode, get-0E7RQCE, get-0E7RQCE$default, getBaseUrl, getClient, getSlowClient, getTurnClient, history-0E7RQCE, knownSettings, lookup, mayCheckpoint, pathOf, post-BWLJW6A, post-BWLJW6A$default, preview-0E7RQCE, projectState-gIAlu-s, projects-IoAF18A, refreshSettings-IoAF18A, restore-0E7RQCE, setDecision-0E7RQCE
+   F: INSTANCE, _byKey, _changes, _settings, background, byKey, changes, json, jsonType, settings
+## CheckpointProjectInfo  [5m]  src=ProjectCheckpoints.kt
+   M: <init>, equals, getName, hashCode, toString
+   F: count, decision, exists, hasData, isGit, lastTime, mode, path, reason, sizeBytes
+## CheckpointSettings  [5m]  src=ProjectCheckpoints.kt
+   M: <init>, equals, hashCode, isOn, toString
+   F: $childSerializers, maxFileMb, maxPerChat, maxProjectMb, mode, projects, retentionDays
+## CheckpointDeleteResult  [4m]  src=ProjectCheckpoints.kt
+   M: <init>, equals, hashCode, toString
+   F: deleted, sizeAfter, sizeBefore
+## CheckpointFileChange  [4m]  src=ProjectCheckpoints.kt
+   M: <init>, equals, hashCode, toString
+   F: added, binary, change, path, removed
+## CheckpointLaterChat  [4m]  src=ProjectCheckpoints.kt
+   M: <init>, equals, hashCode, toString
+   F: agent, chatId, time, title, turns
+## CheckpointPreview  [4m]  src=ProjectCheckpoints.kt
+   M: <init>, equals, hashCode, toString
+   F: $childSerializers, checkpoint, deleted, errors, files, kept, laterChats, laterInChat, modified, recreated
+## CheckpointProjectState  [4m]  src=ProjectCheckpoints.kt
+   M: <init>, equals, hashCode, toString
+   F: decision, exists, isGit, mode, path, reason, shouldAsk, tracked
+
+
+===== Files :: ai.antigem.data.files (29 non-nested classes with methods) =====
+## AntiGemDocumentsProvider  [76m]  src=AntiGemDocumentsProvider.kt
+   M: <init>, access$canThumb, access$cleanName, access$enc, access$getTHUMB_IMAGES$cp, access$segments, access$uniqueName, addLocalRow, addRemoteRow, bridgeGet, bridgePost, canThumb, chroot, chrootHome, chrootOrNull, chrootPath, copyDocument, copyLocal, createDocument, ctx, deleteDocument, deleteLocal, download, enc, execute, execute$default, findDocumentPath, firstError, forget, getBaseUrl
+   F: Companion, DOCUMENT_PROJECTION, JSON, OCTET, ROOT_PROJECTION, SEARCH_SKIP, THUMB_IMAGES, closeHandler$delegate, http$delegate, listCache
+## FileExplorerApi  [29m]  src=FileExplorerApi.kt
+   M: <init>, archiveEntries-gIAlu-s, batch, chmod, compress, create, delete, enc, err, errorOf, extract, get, get$default, getBase, getClient, getTransferClient, isLocallyReadable, list-gIAlu-s, parseEntry, post, rawUrl, rename, roots, search-BWLJW6A, searchFileNames, searchFileNames$default, simple, stat-gIAlu-s, transfer
+   F: INSTANCE, JSON, OCTET, transferClient$delegate
+## PhoneSource  [18m]  src=ExplorerSource.kt
+   M: <init>, archiveEntries-gIAlu-s, compress, create, delete, entryOf, extract, getHome, init, list-gIAlu-s, noAccess, rename, resolve, roots, search-BWLJW6A, stat-gIAlu-s, transfer, uniqueFile
+   F: INSTANCE, appContext
+## AttachedFiles  [14m]  src=AttachedFiles.kt
+   M: <init>, extract, getMimeType, getOriginalOfImage, getPath, getSize, index, isUploadCopy, mimeOf, moveCopies, parse, rememberCopies, toChatAttachment, uploadFolderOf
+   F: BLOCK, INSTANCE, LINE
+## BridgeSource  [12m]  src=ExplorerSource.kt
+   M: <init>, archiveEntries-gIAlu-s, compress, create, delete, extract, list-gIAlu-s, rename, roots, search-BWLJW6A, stat-gIAlu-s, transfer
+   F: INSTANCE
+## ExplorerPrefs  [12m]  src=ExplorerPrefs.kt
+   M: <init>, init, lastPath, recentFolders, rememberChoice, rememberedChoice, rememberedExtensions, saveFavorites, setTabs, tabMode, tabs, update
+   F: _favorites, _settings, favorites, lastPaths, prefs, settings
+## ExplorerSource  [11m]  src=ExplorerSource.kt
+   M: archiveEntries-gIAlu-s, compress, create, delete, extract, list-gIAlu-s, rename, roots, search-BWLJW6A, stat-gIAlu-s, transfer
+   F: Companion
+## ImageShrinker  [9m]  src=ImageShrinker.kt
+   M: decodeSampled, decodeScaled, decodeScaled$lambda$0$0, getContext, getFile, getMimeType, nameFor, shrink, toJpeg
+   F: KEEP_TYPES
+
+
+===== Skills :: ai.antigem.data.skills (9 non-nested classes with methods) =====
+## AgentSkillsClient  [17m]  src=AgentSkillsClient.kt
+   M: <init>, access$getJson$p, access$getJsonType$p, access$send, access$url, agentId, agyPluginStates-IoAF18A, inspect-0E7RQCE, install-yxL6bBk, installAgyPlugin-gIAlu-s, list-gIAlu-s, remove-0E7RQCE, send, setAgyPluginEnabled-0E7RQCE, setEnabled-BWLJW6A, update-0E7RQCE, url
+   F: INSTANCE, _changes, changes, json, jsonType, slowClient$delegate
+## AgentSkillDto  [4m]  src=AgentSkillsClient.kt
+   M: <init>, equals, hashCode, toString
+   F: description, enabled, id, kind, name, path, source
+## AgentSkillsInstallResponse  [4m]  src=AgentSkillsClient.kt
+   M: <init>, equals, hashCode, toString
+   F: $childSerializers, error, installed, replaced, success
+## AgentSkillsListResponse  [4m]  src=AgentSkillsClient.kt
+   M: <init>, equals, hashCode, toString
+   F: $childSerializers, dir, error, skills, success
+## AgyPluginStatesReply  [4m]  src=AgentSkillsClient.kt
+   M: <init>, equals, hashCode, toString
+   F: $childSerializers, error, plugins, success
+## RepoSkillDto  [4m]  src=AgentSkillsClient.kt
+   M: <init>, equals, hashCode, toString
+   F: description, exists, id, name, path, sameSource
+## RepoSkillsInspectResponse  [4m]  src=AgentSkillsClient.kt
+   M: <init>, equals, hashCode, toString
+   F: $childSerializers, error, pluginKinds, ref, repo, skills, subpath, success
+## SimpleReply  [4m]  src=AgentSkillsClient.kt
+   M: <init>, equals, hashCode, toString
+   F: error, output, success
+
+
+===== Remote / Hub :: ai.antigem.data.remote (176 non-nested classes with methods) =====
+## RemoteServerManager  [55m]  src=RemoteServerManager.kt
+   M: <init>, agentPathOrNull, attachToPc, bridgePattern, bridgeProcessAlive, bridgeReachable, connectControl, controlSession$app, defaultBridgeBin, deviceKeyEnv, disconnect, effectiveAgyBin, effectiveBridgeBin, effectiveClaudeBin, effectiveCodexBin, effectiveOpenCodeBin, ensureBridgeBinary, ensureExtensionHost, ensureSupervisor, exec$app, exec$app$default, expandHome, extensionHostHealthy, friendly$app, friendly$app$default, getBind, getBridgePort, getHubPort, gracefulShutdownOverHttp, isDirect
+   F: INSTANCE, _detail, _log, _ssh, _tunnels, appContext, connectLock, control, detail, downStrikes
+## AgyHubClient  [50m]  src=AgyHubClient.kt
+   M: <init>, authLogout-gIAlu-s, cancelCascadeInvocation-0E7RQCE, cancelCascadeInvocation-0E7RQCE$default, cancelCascadeSteps-BWLJW6A, deleteAgentMessage-0E7RQCE, deleteCascadeTrajectory-0E7RQCE, deleteMediaArtifact-0E7RQCE, deletePlugin-0E7RQCE, downloadBuildWithGooglePlugin-0E7RQCE, endAudioSession-0E7RQCE, fetchAllProjects-gIAlu-s, fetchDetailedAuthInfo-gIAlu-s, fetchGlobalUserSettings-gIAlu-s, forkConversation-BWLJW6A, getAllPlugins-gIAlu-s, getAllSkills-0E7RQCE, getAvailableCascadePlugins-BWLJW6A, getAvailableModels-0E7RQCE, getBuildWithGooglePlugins-gIAlu-s, getCascadeTrajectorySteps-0E7RQCE, getCascadeTrajectorySteps-0E7RQCE$default, getLocalUserInfo-gIAlu-s, getMcpServerStates-gIAlu-s, handleAskQuestionInteraction-hUnOzRk, handleCascadeUserInteraction-tZkwj4A, handleCascadeUserInteraction-tZkwj4A$default, installCascadePlugin-0E7RQCE, login-gIAlu-s, readFileAsBase64-0E7RQCE
+   F: Companion, audioService, authService, chatService, conversationService, csrfManager, mcpService, modelService, pluginService, projectService
+## HubMediaResolver  [23m]  src=HubMediaResolver.kt
+   M: <init>, bridgeHeaders, bridgeRawUrl, bridgeUrlFor, cachedFile, displayNameOf, earlierBridgeCopy, fetchBridgeFile, getResolvedUriSync, isBridgeFileUrl, isLocalOrCached, liveUri, localPathOf, mediaCacheFile, mediaFileFor, mediaStreamFor, normalizeKey, resolveMediaUri, resolveMediaUri$default, storeBytes, streamToFile, touch, viaBridge
+   F: INSTANCE, downloadMutex, resolvedFiles
+## AndroidLocalBridgeServer  [19m]  src=AndroidLocalBridgeServer.kt
+   M: <init>, executeMcpToolCall, getMcpToolsList, getServerName, handleBrowserRest, handleMcpHttp, handleMcpJsonRpc, handleTerminalRest, jsonRpcError, readAsciiLine, readChunked, readExactly, readRequest, runMcpRequest, sendResponse, sendResponse$default, start, start$default, withJarvisSession
+   F: Companion, appContext, authFailures, boundPort, clientThreadPool, instance$delegate, isRunning, serverScope, serverSocket
+## HubWebSocket  [18m]  src=HubWebSocket.kt
+   M: <init>, cancelFrame, closed, connection, dispatch, getCalls, getClosed, getOpen, getTimer, inspectorEnd, inspectorStart, quote, sendStart, setClosed, setOpen, socketUrlOf, startDial, startFrame
+   F: Companion, client, current, dialFailures, dialing, lastDialFailureAt, lock, timer$delegate, url
+## AdbTunnel  [15m]  src=AdbTunnel.kt
+   M: <init>, configuredTcpipPorts, connectServer-0E7RQCE, copy, describeServerAdb, disconnectServer, ensureServerAdb, findPhoneAdb, forwardPairing-0E7RQCE, getMessage, markEnabled, pairServer-BWLJW6A, reachable, stopPairingForward, sync
+   F: INSTANCE, _state, cachedWirelessPort, forwardedPair, forwardedPort, lastCheck, lock, manualPhonePort
+## AgyBridgeService  [14m]  src=AgyBridgeService.kt
+   M: <init>, awaitBridgeReady, awaitHubReady, cloneRepository, cloneRepository$default, downloadConversationArchive-0E7RQCE, fetchProjects-gIAlu-s, forwardLoginCallback-0E7RQCE, recomputeSystemConnectionState, resetState, restoreConversationArchive-BWLJW6A, restoreConversationArchive-BWLJW6A$default, updateAuthChecking, updateHubStatus
+   F: Companion, _agyAccountEvents, _connectionState, _hubStatus, _loginUrlEvents, _systemConnectionState, agyAccountEvents, client, currentAuthChecking, currentAuthState
+## BridgeInfo  [13m]  src=BridgeInfo.kt
+   M: <init>, agyUninstallInfo-IoAF18A, agyVersionOf, base, cleanAgyLog, compareBridgeToApp, compareVersions, compareVersions$compare, compareVersions$numbers, isAgyStartupLog, parseJob, refreshAgyCli, runAgyJob
+   F: INSTANCE, _agyCli, _agyError, _agyUpdateSnoozed, _agyUpdatedTo, _checking, _job, _snoozedFor, _version, agyCli
+## HubProtoSchema  [10m]  src=HubProtoSchema.kt
+   M: <init>, build, buildEnum, classOf, enumOf, jsonNameOf, kindOf, of, scalarOf, snakeOf
+   F: enums, extraFields, messages, renamedFields
+## AgyPluginService  [10m]  src=AgyPluginService.kt
+   M: <init>, deletePlugin-0E7RQCE, downloadBuildWithGooglePlugin-0E7RQCE, getAllPlugins-gIAlu-s, getAllSkills-0E7RQCE, getAvailableCascadePlugins-BWLJW6A, getBuildWithGooglePlugins-gIAlu-s, getCandidateConfigUris, installCascadePlugin-0E7RQCE, writeFile-yxL6bBk
+   F: Companion, cachedGlobalConfigUri, instance$delegate, mcpService, projectService
+## AgyProjectService  [10m]  src=AgyProjectService.kt
+   M: <init>, deleteMediaArtifact-0E7RQCE, fetchAllProjects-gIAlu-s, fetchAllSkills-gIAlu-s, fetchGlobalUserSettings-gIAlu-s, readFileAsBase64-0E7RQCE, saveFileAsArtifact-BWLJW6A, saveMediaAsArtifact-hUnOzRk, updateProjectSettings-LiYkppA, writeGlobalUserSettings-bMdYcbs
+   F: Companion, instance$delegate
+## PromptExpansion  [9m]  src=PromptExpansion.kt
+   M: baseSlashItems, block, cleanTitle, collapse, enabledPlugin, escape, expand, pluginGuide, pluginSuggestions
+   F: ATTACHED_FILES, BLOCK, TOKEN
+
+
+===== ADB :: ai.antigem.data.adb (6 non-nested classes with methods) =====
+## AdbConnectManager  [50m]  src=AdbConnectManager.kt
+   M: <init>, adb, adb$default, appendInstallLog, chrootShell, connectNow, deviceShell, ensureChannel, ensureConnected, getAdbInstalled, getAutoReconnect, getAutoWireless, getChroot, getHost, getInstallLog, getMessage, getPairedOnce, getPairing, getPort, getPrefs, getRemote, getSerial, getState, grantSecureSettings, hasSecureSettings
+   F: INSTANCE, WIRELESS_IDLE_OFF_CHOICES, _state, appContext, autoConnectJob, connectJob, installJob, pairingJob, pairingServiceRunning, scope
+## DeviceAccess  [30m]  src=DeviceAccess.kt
+   M: <init>, clientScript, configText, decode, describe, ensureChrootCommands, ensureChrootCommands$lambda$0, ensureTerminalCommands, getEntries, getKey, getPrefs, init, installApk, localFile, notReadyMessage, notReadyMessage$default, of, plain, port, quote, rememberExit, rememberExit$default, run, run$default, screencapPng
+   F: EXEC_ID, INSTANCE, _mode, appContext, chrootWritten, exits, mode
+## ShizukuShell  [19m]  src=ShizukuShell.kt
+   M: <init>, appState, bindUserService, bindVScreenHelper, getAppOff, getDenied, getGranted, getRunning, getTooOld, helper, notReadyMessage, openShizuku, refresh, refresh$default, serviceArgs, stopHelper, stopVScreenHelper, userServiceArgs, vscreenArgs
+   F: INSTANCE, _status, appContext, bindLock, connection, service, status, vscreenConnection, vscreenLock, vscreenService
+## DeviceShellService  [6m]  src=DeviceShellService.kt
+   M: <init>, getPid, getProcess, kill, onTransact, start
+   F: Companion, nextId, running
+## AdbPairingService  [4m]  src=AdbPairingService.kt
+   M: <init>, onBind, onDestroy, onStartCommand
+   F: Companion
+## RootShell  [4m]  src=RootShell.kt
+   M: <init>, check, getPrefs, init
+   F: _state, appContext, state
+
+
+===== Automation :: ai.antigem.data.automation (2 non-nested classes with methods) =====
+## AndroidAutomation  [54m]  src=AndroidAutomation.kt
+   M: <init>, allBlack, baseTools, call, canTakeScreenshots, component, deviceInfo, deviceInfo$gib, deviceInfo$lambda$5$stat, deviceInfo$want, element, enableViaShell-gIAlu-s, error, foreground, foreground$default, frontPackage, getDisplayId, globalAction, isServiceEnabledInSettings, isServiceRunning, launchApp, launchVirtual, launchableApps, listApps, mainRoot
+   F: INSTANCE, MAIN, allowedWhilePrivateSpace, elementDisplay, elementId, elements, phoneKeys, screenTools
+## AutomationAccessibilityService  [13m]  src=AutomationAccessibilityService.kt
+   M: <init>, awaitIdle, awaitIdle$default, gesture, getCode, lastEventAt, onAccessibilityEvent, onDestroy, onInterrupt, onServiceConnected, onUnbind, screenshot-gIAlu-s, screenshot-gIAlu-s$default
+   F: Companion, foregroundClass, foregroundOn, foregroundPackage, instance, lastEventAt, lastEventAtOn
+
+
+===== REA :: ai.antigem.data.rea (3 non-nested classes with methods) =====
+## ReaManager  [73m]  src=ReaManager.kt
+   M: <init>, appendLog, checkForUpdate, chrootFilesError, chrootStatus, chrootTask, copyFilesToChroot, fetchSetupFiles, filesSupportChroot, getBuiltin, getConfDir, getDescription, getEntries, getFilesUpdate, getGroups, getGroupsFile, getHome, getId, getInstalled, getInstructionsBytes, getLAUNCHER, getLazyBytes, getLog, getName, getPidFile
+   F: INSTANCE, WEB_DESCRIPTION, WEB_TOOLS, _state, _terminalShown, appContext, chrootStatus, chrootStatusAt, chrootStatusFor, http$delegate
+## ReaWebBridge  [38m]  src=ReaWebBridge.kt
+   M: <init>, activity, browserTargets, close, closeTokenClients, connectDevTools, copy, drawTab, ensureDevTools, getFin, getHead, getLength, getMask, getOpcode, getPort, getRaw, getRequests, handleToken, isLoopbackHost, newReaToken, open, pipePage, pipePage$answerWithDrawing, reaTokenMatches, reaUrl
+   F: INSTANCE, REA_PATH, TOKEN_PATH, _state, appContext, holders, idleWatch, lastUse, open, reaOpen
+## ReaSetupTerminal  [8m]  src=ReaSetupTerminal.kt
+   M: <init>, ensure, newId, quote, recentLines, run, tail, tail$default
+   F: INSTANCE, READY, STEP_END, _session, runtime, session
+
+
+===== Memory :: ai.antigem.data.memory (3 non-nested classes with methods) =====
+## MemoryBridgeClient  [26m]  src=MemoryBridgeClient.kt
+   M: <init>, applied-gIAlu-s, call-0E7RQCE, call-0E7RQCE$default, context-bMdYcbs, delete-gIAlu-s, deleteHistory-gIAlu-s, enc, get-gIAlu-s, getAt, getBaseUrl, getClient, getRole, getSyncClient, getText, historyClear-IoAF18A, historyGet-gIAlu-s, historyList-IoAF18A, historySave-0E7RQCE, list-IoAF18A, post-BWLJW6A, post-BWLJW6A$default, save-eH_QyT8, search-0E7RQCE, sync-bMdYcbs
+   F: INSTANCE, json, jsonType, syncClient$delegate
+## AgentMemory  [11m]  src=AgentMemory.kt
+   M: <init>, changed, contextFor, forget, isOnFor, persistResend, setAgent, setEnabled, setListLimit, setSaveHistory, waitMs
+   F: INSTANCE, _agents, _changes, _enabled, _listLimit, _saveHistory, agents, changes, enabled, listLimit
+## MemorySync  [8m]  src=MemorySync.kt
+   M: <init>, getHub, messagesOf, replyText, start, sync, turnsOf, userText
+   F: INSTANCE, comment, errorCard, hub$delegate, lastSent, lock, scope, started, thinkingTag, thought
+
+
+===== VScreen / X11 :: ai.antigem.data.vscreen (6 non-nested classes with methods) =====
+## VScreen  [37m]  src=VScreen.kt
+   M: <init>, cleanUp, closeReader, ensureRunning-0E7RQCE, getDisplayId, getFactor, getPkg, getPrefs, getRotation, getTaskId, hardwareFrame, init, isEnabled, isOwnPackage, isSupported, keepOnVirtual, key, key$default, markUsed, motionAsync, moveTask, openReader
+   F: INSTANCE, _previewVisible, _state, aiUsedAt, appContext, appToken, displayListener, frameListeners, frameLock, frameThread
+## VScreenHidden  [20m]  src=VScreenHidden.kt
+   M: callProvider, createDisplay, displayFlags, displayWakeLock, getActivityManager, getActivityTaskManager, getActivityThreadClass, getContext, getInjectMethod, getInputManager, getSetDisplayIdMethod, getStartActivityMethod, getWindowManager, hideIme, inject, motion, moveTask, service, startActivity, tasks
+   F: activityManager$delegate, activityTaskManager$delegate, activityThread$delegate, activityThreadClass$delegate, context$delegate, fakeThread, injectMethod$delegate, inputManager$delegate, setDisplayIdMethod$delegate, startActivityMethod$delegate
+## VScreenService  [12m]  src=VScreenService.kt
+   M: <init>, currentDisplay, onMain, onTransact, onTransact$lambda$0$0, onTransact$lambda$2$0$0$0, onTransact$lambda$3, onTransact$lambda$5, onTransact$lambda$7$0, onTransact$lambda$8, release, swipe
+   F: Companion, display, displayId, initialized, lock, main, ownerUid, surface, wakeLock
+## VScreenBinderProvider  [8m]  src=VScreenBinderProvider.kt
+   M: <init>, call, delete, getType, insert, onCreate, query, update
+   F: Companion
+## VScreenStopReceiver  [2m]  src=VScreenNotice.kt
+   M: <init>, onReceive
+   F: scope
+## VScreenMain  [1m]  src=VScreenMain.kt
+   M: main
+
+
+===== EGM :: ai.antigem.data.egm (1 non-nested classes with methods) =====
+## EgmManager  [52m]  src=EgmManager.kt
+   M: <init>, appendLog, available, available$default, checkForUpdate, command, getAdapterDir, getArtifactDir, getChatTemplate, getCheckpoints, getElephant, getEnabled, getEntries, getGoldfishFile, getHasLite, getHome, getJarvisTemplate, getLog, getParallel, getPlannerFile, getPrefs, getReviewers, getRoot, getRootDir, getRounds
+   F: INSTANCE, REQUIRED, RUNTIME, _settings, _state, appContext, http$delegate, job, scope, settings
+
+
+===== GitHub :: ai.antigem.data.github (1 non-nested classes with methods) =====
+## GitHubManager  [42m]  src=GitHubManager.kt
+   M: <init>, appendInstallLog, cancelLogin, cloneNow-BWLJW6A, createRepoNow-bMdYcbs, ensureGitReady, finishLogin, getAccount, getEmail, getFullName, getGhInstalled, getGitCredentialHelper, getGitInstalled, getGitUserName, getInstallLog, getLogin, getName, getRemote, getRepos, getReposError, getReposLoaded, getSignedIn, init, loadAccount, loadRepos
+   F: INSTANCE, _state, appContext, codeRegex, ghEnv, installJob, loginJob, reposJob, scope, state
+
+
+===== Browser UI :: ai.antigem.ui.browser (36 non-nested classes with methods) =====
+## BrowserMcp  [85m]  src=BrowserMcp.kt
+   M: <init>, agent, agentText, androidKey, anyDialogTab, captureRaw, cdpCall, cdpCall$default, click, clip, computer, computerAction, consoleLogs, dialogGuard, dialogText, drag, ensureUnlocked, evalJs, fit, fit$tokens, formInput, getBitmap, getByRef, getContent, getCssH, getCssW, getDesc, getFileInput, getFrames, getLoading
+   F: HIDDEN, INSTANCE, agentSource, aliases, dialogSafe, frames, pageTools, summaryProp, tabId, tabLocks
+## BrowserSessionManager  [66m]  src=BrowserSessionManager.kt
+   M: <init>, activityOrNull, addNewTab, cancelUserFileChooserFor, captureScreenshot-BWLJW6A, captureScreenshotBase64-BWLJW6A, clickElement-yxL6bBk, closeTab, createWebView, createWebView$default, dispatchKey-0E7RQCE, dispatchTap-BWLJW6A, ensureWebViewAttached, evaluateJs-0E7RQCE, getActiveTab, getActiveTabId, getBuiltInZoomControls, getConsoleLogs, getConsoleLogs$default, getFocusable, getFocusableInTouchMode, getId, getNetworkErrors, getNetworkErrors$default, getQuery, getResult, getSupportZoom, getTab, getTimestamp, getTitle
+   F: Companion, acceptedLanCerts, activeTabId$delegate, activeUserChooser, appContext, automationInputStates, confirmScope, fileUploadEnabled$delegate, historyLoaded, instance$delegate
+## CdpBrowserMux  [52m]  src=CdpBrowserMux.kt
+   M: <init>, access$urlOf, added, allows, answerWithDrawing, attachPage, attachTab, autoAttachTo, browserCommand, browserInfo, changed, createTarget, created, end, event, event$default, find, forward, getChild, getId, getPageId, getParent, getPending, getSocket, getTab, getTabTargetId, getTarget, getTitle, getUrl, gone
+   F: Companion, FORWARD, ID_PREFIX, REFUSED, SESSION_SUFFIX, autoAttach, autoAttached, autoFilter, browserTargetId, childRoutes
+## BrowserScreenKt  [41m]  src=BrowserScreen.kt
+   M: AddShortcutItemView, BrowserAiLockOverlay, BrowserBarIconButton-uDatySw, BrowserMenuRow-M8YrEPQ, BrowserMenuSheet, BrowserMenuSheet$closeThen, BrowserMenuTile, BrowserMenuTile$lambda$0, BrowserMenuToggleRow, BrowserScreen, BrowserScreen$addNewTab, BrowserScreen$addNewTab$default, BrowserScreen$lambda$1, BrowserScreen$lambda$13, BrowserScreen$lambda$14, BrowserScreen$lambda$16, BrowserScreen$lambda$19, BrowserScreen$lambda$2, BrowserScreen$lambda$22, BrowserScreen$lambda$26, BrowserScreen$lambda$28, BrowserScreen$lambda$5, BrowserScreen$lambda$62$0$0$3$2$0, BrowserScreen$lambda$7, BrowserScreen$lambda$8, BrowserScreen$launchPickerIntent, BrowserScreen$navigateToUrl, SearchHistoryOverlay, ShortcutItemView, SpeedDialHomeView
+## BrowserExtensionManager  [29m]  src=BrowserExtensionManager.kt
+   M: <init>, activate, approveIfNeeded, approvedInDialog, callTool, contentScriptSites, copyAssets, deviceId, ensureHost, exportZip, hostPermissions, hostPort, hostRequest, hostRequest$default, isHostRunning, loadExtensions, mcpPath, mcpServerName, mcpUrl, publish, refreshExtensions, reloadLocked, removeLegacyRuntime, request, setEnabled, setEnabledLocked, setLastError, tools, unloadIfLoaded
+   F: Companion, appContext, extensionMutex, extensions, hostMutex, hostProcess, hostTail, http, instance, lastError$delegate
+## BrowserTabSession  [27m]  src=BrowserSessionManager.kt
+   M: <init>, addNetworkError, cancelLoadingWatchdog, capturePreview, getAgentInputLock, getAgentLocked, getAiBusy, getAiLocked, getBlocksUserInput, getCanGoBack, getCanGoForward, getPendingDialog, getProgress, getTitle, getUrl, getUserUnlocked, isDesktopMode, isLoading, isOnScreen, setAgentLocked, setLastError, setLoading, setPreviewBitmap, setStalled, startLoadingWatchdog, startLoadingWatchdog$default, toSummaryJson
+   F: agentInputLock$delegate, agentLocked$delegate, agentZoomPinned, aiBusy$delegate, aiLocked$delegate, blockMask, blockedCount, canGoBack$delegate, canGoForward$delegate, consoleLogs
+## WebViewExtensionDeveloper  [14m]  src=WebViewExtensionDeveloper.kt
+   M: <init>, assetFiles, assetFiles$default, create, docs, getManager, install, list, metadata, page, projectId, readFile, reloadMetadata, response
+   F: INSTANCE, draftsMutex
+## BrowserAgentLock  [13m]  src=BrowserAgentLock.kt
+   M: <init>, apply, begin, end, extensionOwns, getManager, lock, lockedTabs, now, recheck, takeUserUnlocked, unlockAll, unlockOne
+   F: INSTANCE, agentLockOn, keptOpen, lastUse, releaseAt, running, scope, userUnlockedNews
+## PluginRepositories  [10m]  src=PluginRepositories.kt
+   M: <init>, add, init, install, install$default, installedFor, parse, persist, refresh, updateFor
+   F: DEFAULT_REPOS, INSTANCE, NAME, appContext, errors, installProgress$delegate, listings, loading, repos
+## PluginBridge  [8m]  src=PluginBridge.kt
+   M: <init>, call, getHttp, inspect, installed, post, toHttpQuery, url
+   F: INSTANCE, json, zip
+
+
+===== Chat UI :: ai.antigem.ui.chat (27 non-nested classes with methods) =====
+## ChatScreenKt  [159m]  src=ChatScreen.kt
+   M: <init>, ChatJumpButton, ChatJumpButton$lambda$0, ChatScreen, ChatScreen$lambda$100, ChatScreen$lambda$101, ChatScreen$lambda$103, ChatScreen$lambda$109, ChatScreen$lambda$111, ChatScreen$lambda$114, ChatScreen$lambda$116, ChatScreen$lambda$118, ChatScreen$lambda$12, ChatScreen$lambda$13, ChatScreen$lambda$134, ChatScreen$lambda$135, ChatScreen$lambda$14, ChatScreen$lambda$148, ChatScreen$lambda$15, ChatScreen$lambda$150, ChatScreen$lambda$154, ChatScreen$lambda$156, ChatScreen$lambda$16$collect, ChatScreen$lambda$164, ChatScreen$lambda$165, ChatScreen$lambda$167, ChatScreen$lambda$170, ChatScreen$lambda$173, ChatScreen$lambda$176, ChatScreen$lambda$179
+   F: EmptyNodes, IntRangeComparator, OurPercentCache, VIEW_MODEL_SCOPE_LOCK, _api, lambda$-1029588994, lambda$-1034986119, lambda$-1056767901, lambda$-1065381644, lambda$-1087001619
+## ChatViewModel  [80m]  src=ChatViewModel.kt
+   M: <init>, addAttachmentsFromUris, addExplorerFiles, addFromUri, agentOf, applyAgents, approveAndExecuteTerminalTool, backendOf, byAgent, cancelAgyLogin, cancelUserChoices, clearDraft, deleteConversation, dshNotSupported, findLastCallChat, finishMemoryWait, flushMemoryWait, forkConversation, getAuthPrefs, getChatId, getJob, getLoading, getMessages, getQueue, hasOlderMessages, hasOlderToLoad, hiddenPlacement, hiddenPlacement$hold, isClaudeActive, isClaudeEnabled
+   F: Companion, LEADING_COMMAND, _attachmentProgress, _attachments, _contextWindowLimit, _conversationDrafts, _conversations, _currentConversation, _incomingMarkdownPreview, _isApplyingAgents
+## ChatFeedCache  [20m]  src=ChatFeedCache.kt
+   M: allParsed, buildFeedItems$addCall, buildFeedItems$addItem, dayKey, dayLabel, getContent, getItems, getMessage, getShownAt, getSlots, getThought, getTools, getUsage, getWarmed, parse, prewarm, setShownAt, setWarmed, slotOf, slotsFor
+   F: chats, currentChat, dayFormats, lastStreamingParse, showCounter
+## PromptNavigatorKt  [10m]  src=PromptNavigator.kt
+   M: ArrowButton, PromptArrows, PromptArrows$lambda$1, PromptListSheet, PromptNavigator, PromptsChip, entriesOf, isAtEnd, olderPromptsNotLoaded, positionOf
+   F: WHITESPACE
+## StepGroups  [8m]  src=ChatFeedCache.kt
+   M: apply, apply$lambda$1, forget, forget$lambda$0, forget$lambda$1, forget$owner, isRunning, isStep
+   F: IMAGE_FILE, endedAt, startedAt
+## FeedWindowState  [6m]  src=FeedWindow.kt
+   M: <init>, anchorFor, getFirstIndex, getVersion, keepInPlace, topFor
+   F: anchor, chosen, convKey, olderStopped$delegate, topId, version$delegate
+## ChatTails  [5m]  src=ChatTails.kt
+   M: <init>, fileOf, forDisk, prune, tailOf
+   F: UNSAFE, _version, dir, handOvers, io, json, lastOut, lastSeen, loadEndedAt, loadingNow
+## AgyPreset  [4m]  src=AgyChatControls.kt
+   M: $values, <init>, valueOf, values
+   F: $VALUES, CUSTOM, DEFAULT, FULL_MACHINE, TURBO
+
+
+===== IDE UI :: ai.antigem.ui.ide (17 non-nested classes with methods) =====
+## CodeEditorView  [21m]  src=CodeEditorView.kt
+   M: <init>, applyThemeColors, buildColorScheme, buildColorScheme$syntax, buildColorScheme$syntax$default, dispatchTouchEvent, getEditor, getOnContentChangeListener, getOnSearchResultListener, getOnUndoRedoStateListener, getText, readable, search, setFile, setOnContentChangeListener, setOnSearchResultListener, setOnUndoRedoStateListener, setReadOnly, setWordWrapEnabled, stopSearch, updateContentIfDifferent
+   F: Companion, appliedTheme, currentFile, editor, isSettingContentProgrammatically, onContentChangeListener, onSearchResultListener, onUndoRedoStateListener
+## IdeFileTreeState  [18m]  src=IdeFileTreeState.kt
+   M: <init>, expand, flatten$walk, forget, forget$under, getEntries, getError, getExpanded, getRoot, getTruncated, load, refreshVisible, reload, seed, setExpanded, toggle, visibleDirs, visibleDirs$walk
+   F: etags, expanded$delegate, generation, inFlight, legacy, listings, rerun, root$delegate, rows$delegate
+## ImageAssetViewerKt  [7m]  src=ImageAssetViewer.kt
+   M: CheckerboardCanvas, ImageAssetViewer, ImageAssetViewer$lambda$1, ImageAssetViewer$lambda$10, ImageAssetViewer$lambda$25$1, ImageAssetViewer$lambda$4, ImageAssetViewer$lambda$7
+## UniversalCodeAnalyzer  [7m]  src=UniversalCodeLanguage.kt
+   M: <init>, computeBlocks, generateSpansForLine, getInitialState, stateEquals, tokenizeLine, tokenizeLine$addToken
+   F: Companion, HASH_COMMENT_EXTS, HTML_EXTS, KEYWORDS, fileExt
+## BinaryWarningTab  [4m]  src=IdeScreen.kt
+   M: <init>, equals, hashCode, toString
+   F: mimeType, name, path, size
+## CodeToken  [4m]  src=UniversalCodeLanguage.kt
+   M: <init>, equals, hashCode, toString
+   F: colorId, column
+## EditorThemeColors  [4m]  src=CodeEditorView.kt
+   M: <init>, equals, hashCode, toString
+   F: Companion, VS_DARK, accent, annotation, attribute, background, border, comment, function, keyword
+## HtmlPreviewClient  [4m]  src=HtmlFilePreview.kt
+   M: <init>, onRenderProcessGone, shouldInterceptRequest, shouldOverrideUrlLoading
+   F: entry, html, onGone, origin, pageKey, site
+## IdeExecutionRequest  [4m]  src=IdeExecutionRunner.kt
+   M: <init>, equals, hashCode, toString
+   F: command, id, profileName
+## IdeKeyModifierState  [4m]  src=IdeExecutionRunner.kt
+   M: $values, <init>, valueOf, values
+   F: $VALUES, LOCKED, OFF, ONE_SHOT
+
+
+===== Settings UI :: ai.antigem.ui.settings (46 non-nested classes with methods) =====
+## SettingsDialogKt  [154m]  src=SettingsDialog.kt
+   M: <init>, AboutSubScreen-KTwxG1Y, AboutSubScreen_KTwxG1Y$lambda$43, AboutSubScreen_KTwxG1Y$lambda$46, AboutSubScreen_KTwxG1Y$lambda$5, AboutSubScreen_KTwxG1Y$toast, AddEditMcpServerDialog, AddPermissionRuleDialog, AddPermissionRuleDialog$lambda$1, AntigravitySettingsMenu-yrwZFoE, AntigravitySettingsMenu_yrwZFoE$lambda$1, AntigravitySettingsMenu_yrwZFoE$lambda$4, AntigravitySettingsMenu_yrwZFoE$lambda$5, AppearanceSubScreen-XdJUo5Q, AppearanceSubScreen_XdJUo5Q$lambda$0$1, BackupActionCard-mxsUjTo, BackupNote, BackupPrimaryButton, BackupSecondaryButton, BackupSectionLabel
+   F: TERMUX_ONLY_SECTIONS
+## ReaScreenKt  [37m]  src=ReaScreen.kt
+   M: <init>, BatchProgress, ComponentRow, ConnectGuide, CopyLine, InfoCard-8V94_ZQ, InstallStep-iJQMabo, ManualSetupCard-iJQMabo, ModeCard, ReaIntroCard-iJQMabo, ReaScreen-euL9pac, ReaScreen_euL9pac$lambda$1, ReaScreen_euL9pac$lambda$10, ReaScreen_euL9pac$lambda$5, ReaScreen_euL9pac$lambda$9, ReaServerDialog, ReaServerDialog$lambda$1, ReaServerDialog$lambda$10, ReaServerDialog$lambda$14, ReaServerDialog$lambda$3
+   F: TERMINAL_TASKS
+## GemVaultKt  [19m]  src=GemVault.kt
+   M: GemVaultGame, IntroScreen, OverScreen, VaultContent, VaultContent$lambda$10, VaultContent$lambda$12, VaultContent$lambda$13, VaultContent$lambda$15, VaultContent$lambda$16, VaultContent$lambda$19, VaultContent$lambda$3, VaultContent$lambda$4, VaultContent$lambda$9, VaultContent$start, darker-DxMtmZc, drawCradle, drawGem-faaFr0E, drawStone-ubNVwUQ, lerpWhite-DxMtmZc
+   F: GEM_COLORS, GOLD, SAPPHIRE, STONE
+## PetStoreScreenKt  [18m]  src=PetStoreScreen.kt
+   M: AddSourceDialog, PetStoreScreen, PetStoreScreen$lambda$1, PetStoreScreen$lambda$11, PetStoreScreen$lambda$15, PetStoreScreen$lambda$18, PetStoreScreen$lambda$3, PetStoreScreen$lambda$4, PetStoreScreen$lambda$5, PetStoreScreen$lambda$6, PetStoreScreen$lambda$8, RepoCard, StoreButton, StoreCard, StoreDetail, StorePicture, StoreStatus, sizeLabel
+## DeveloperRuntimeScreenKt  [12m]  src=DeveloperRuntimeScreen.kt
+   M: <init>, DeveloperRuntimeScreen-Iv8Zu3U, DeveloperRuntimeScreen_Iv8Zu3U$lambda$1, DeveloperRuntimeScreen_Iv8Zu3U$lambda$4, InfoCard-euL9pac, InfoRow, folderSizes, formatBytes, formatDuration, listeningPorts, measure, sizeOf
+   F: cachedFalse, cachedTrue
+## ChrootFoldersEditorKt  [11m]  src=ChrootFoldersEditor.kt
+   M: ChrootFoldersEditor, ChrootFoldersEditor$choose, ChrootFoldersEditor$choose$default, ChrootFoldersEditor$lambda$1, ChrootFoldersEditor$lambda$10, ChrootFoldersEditor$lambda$11, ChrootFoldersEditor$lambda$14, ChrootFoldersEditor$lambda$17, ChrootFoldersEditor$lambda$5, ChrootFoldersEditor$lambda$8, suggestTarget
+   F: ANDROID_TOPS
+## DeveloperLogScreenKt  [8m]  src=DeveloperLogScreen.kt
+   M: <init>, DeveloperLogScreen-Iv8Zu3U, DeveloperLogScreen_Iv8Zu3U$lambda$12, DeveloperLogScreen_Iv8Zu3U$lambda$3, DeveloperLogScreen_Iv8Zu3U$lambda$6, DeveloperLogScreen_Iv8Zu3U$lambda$9, Message, shareLog
+   F: LEVELS, LEVEL_RE
+## PluginUiKt  [8m]  src=PluginUi.kt
+   M: <init>, MarkdownViewerDialog, PluginIcon-rAjV9yQ, VersionChange, bundledSdkZip$lambda$0$add, readBundledGuide, saveToDownloads, saveToDownloads$default
+
+
+===== Home / Drawer :: ai.antigem.ui.homescreen (12 non-nested classes with methods) =====
+## WidgetConfigActivity  [12m]  src=WidgetConfigActivity.kt
+   M: <init>, ActionRow, ActionsSetup, ActionsSetup$lambda$5, ChatsSetup, Header, SectionLabel, currentState, done, enabledAgents, onCreate, onCreate$lambda$3$2
+   F: $r8$clinit, widgetId
+## HomeWidgets  [8m]  src=HomeWidgets.kt
+   M: <init>, canPin, count, prefs, redrawOncePerVersion, refreshAll, refreshScripts, update
+   F: INSTANCE, _version, pending, refreshLoop, scope, themeModeCache, version
+## ShortcutIconDialogKt  [8m]  src=ShortcutIconDialog.kt
+   M: <init>, ShortcutIconDialog, ShortcutIconDialog$lambda$1, ShortcutIconDialog$lambda$16, ShortcutIconDialog$lambda$19, ShortcutIconHost, ShortcutIconHost$lambda$0, preview
+   F: COLORS, GLYPHS
+## ScriptShortcutActivity  [6m]  src=ScriptShortcutActivity.kt
+   M: <init>, Picker, Picker$lambda$0, Picker$lambda$3, onCreate, onCreate$lambda$0$2$0
+   F: $r8$clinit
+## WidgetKind  [5m]  src=HomeWidgets.kt
+   M: $values, <init>, valueOf, values, widget
+   F: $ENTRIES, $VALUES, ACTIONS, CHATS, Companion, SCRIPTS, descriptionText, receiver, titleText
+## ActionsWidget  [4m]  src=ActionsWidget.kt
+   M: <init>, getSizeMode, provideGlance, providePreview
+   F: sizeMode
+
+
+===== Run :: ai.antigem.data.run (7 non-nested classes with methods) =====
+## RunManager  [12m]  src=RunManager.kt
+   M: <init>, createSession, find, finish, kill, killTree, markerOnScreen, quote, recentOutput, remove, start, watch
+   F: EXIT_MARKER, _runs, appContext, runs, scope, stopRequested, wakeLock, watchers
+## RunEntry  [6m]  src=RunManager.kt
+   M: <init>, copy, copy$default, equals, hashCode, toString
+   F: command, exitCode, finishedAt, folder, id, name, origin, session, startedAt, status
+## RunTemplates  [6m]  src=RunTemplates.kt
+   M: <init>, androidApp, androidApp$default, appIdOf, detect, detect$read
+   F: APP_ID, INSTANCE
+## RunPanel  [4m]  src=RunManager.kt
+   M: key, markSeen, show, show$default
+   F: _openRequests, _seen, _visible, chatHandoff, openRequests, requestedFolder, seen, selectedRunId
+## RunStatus  [4m]  src=RunManager.kt
+   M: $values, <init>, valueOf, values
+   F: $VALUES, FAILED, RUNNING, STOPPED, SUCCEEDED
+## RunTemplate  [4m]  src=RunTemplates.kt
+   M: <init>, equals, hashCode, toString
+   F: command, cwd, name, note

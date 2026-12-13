@@ -1,0 +1,84 @@
+## ChrootBind  (ChrootModels.kt)
+  F: Companion, readOnly, source, target
+  M: <init>, equals, hashCode, toString
+
+## ChrootConfig  (ChrootModels.kt)
+  F: Companion, binds, customDns, dnsMode, mountSdcard, mountStorage, nsMode, sdcardReadOnly, shmMb
+  M: <init>, equals, hashCode, toConf, toString
+
+## ChrootDnsMode  (ChrootModels.kt)
+  F: $ENTRIES, $VALUES, AUTO, CUSTOM, Companion, conf
+  M: $values, <init>, valueOf, values
+
+## ChrootExitBehavior  (ChrootModels.kt)
+  F: $ENTRIES, $VALUES, KEEP_RUNNING, STOP_ALL, descriptionText, labelText
+  M: $values, <init>, valueOf, values
+
+## ChrootFound  (ChrootModels.kt)
+  F: arch, hasConf, legacyUser, manifest, mounted, os, path, processes, running
+  M: <init>, equals, getHasManifest, hashCode, toInstall, toString
+
+## ChrootInstall  (ChrootModels.kt)
+  F: Companion, arch, createdAt, legacy, name, os, path, source, uid, user
+  M: <init>, copy, copy$default, equals, hashCode, toManifest, toString
+
+## ChrootInstallRequest  (ChrootInstaller.kt)
+  F: activate, bundles, config, extraPackages, name, password, path, source, sudoNoPassword, user
+  M: <init>, equals, hashCode, toString
+
+## ChrootInstallState  (ChrootInstaller.kt)
+  F: detail, done, error, failedStep, progress, result, running, step
+  M: <init>, copy, copy$default, equals, hashCode, toString
+
+## ChrootInstallStep  (ChrootInstaller.kt)
+  F: $ENTRIES, $VALUES, CHECK, CONFIGURE, DOWNLOAD, EXTRACT, FINISH, PACKAGES, VERIFY, labelText
+  M: $values, <init>, valueOf, values
+
+## ChrootInstaller  (ChrootInstaller.kt)
+  F: INSTANCE, PREBUILT_SHA256, _logs, _state, createdPath, downloaded, http, job, lastRequest, logs, restoredBackup, state
+  M: <init>, check, configure, decompress, decompress$b, done, download, extract, finish, httpText, log, openSource, packages, prebuiltAsset, reset, resolveOfficial, run, set, set$default, sourceLabel, userOf, verify
+
+## ChrootManager  (ChrootManager.kt)
+  F: CHROOT_NO_BIND_TOPS, CHROOT_SYSTEM_DIRS, DNS, INSTALL_NAME, INSTANCE, PLAIN_PATH, USER_NAME, _activePath, _found, _installs, _probe, _status, _task, _usage, activePath, appContext
+  M: <init>, activate, activeInstall, activeInstallNow, addOrUpdate, adopt-yxL6bBk, androidDns, b64, backup, bindTargetProblem, checkRoot, copyOut, ctlFile, ctlLine, defaultArch, delete, dnsArg, execAsRoot, execAsRoot$default, exitBehavior, exportCleanImage, forget, getOut, init, isActive, isActiveNow, isBindSource, isDnsServer, isInAppStorage, isInstallName
+
+## ChrootMount  (ChrootModels.kt)
+  F: fsType, mountPoint, options, source
+  M: <init>, equals, hashCode, toString
+
+## ChrootNsMode  (ChrootModels.kt)
+  F: $ENTRIES, $VALUES, Companion, GLOBAL, PRIVATE, conf, labelText
+  M: $values, <init>, valueOf, values
+
+## ChrootPackageBundle  (ChrootInstaller.kt)
+  F: $ENTRIES, $VALUES, ESSENTIALS, NODE, PYTHON, descriptionText, nodeJs, packages, titleText
+  M: $values, <init>, valueOf, values
+
+## ChrootProbe  (ChrootModels.kt)
+  F: busybox, canPrivateNs, error, kernel, machine, rootManager, rootOk, selinux
+  M: <init>, equals, hashCode, toString
+
+## ChrootProcess  (ChrootModels.kt)
+  F: command, pid, uid
+  M: <init>, equals, hashCode, toString
+
+## ChrootScripts  (ChrootScripts.kt)
+  F: PACKAGE
+  M: isPackageName, packagesScript, sq, sudoScript, userScript
+
+## ChrootStatus  (ChrootModels.kt)
+  F: bridgePid, config, error, holderPid, manifest, mounts, nsMode, path, processCount, processes, running, sinceEpochSec
+  M: <init>, equals, hashCode, toString
+
+## ChrootTask  (ChrootModels.kt)
+  F: exitCode, lines, running, title
+  M: <init>, copy, copy$default, equals, hashCode, toString
+
+## ChrootUsage  (ChrootModels.kt)
+  F: partsKb, totalKb
+  M: <init>, equals, hashCode, toString
+
+## UbuntuRelease  (ChrootInstaller.kt)
+  F: $VALUES, JAMMY, NOBLE, RESOLUTE, label, version
+  M: $values, <init>, valueOf, values
+

@@ -1,8 +1,10 @@
 # AntiGem v2.0.9-beta.3 vs CodePulse Studio — Feature & Engine Gap Report
 
 **Date:** 2026-12-13
-**CodePulse baseline:** v2.7.0 (uncommitted git-tools work included)
+**CodePulse baseline:** v2.8.0 (git tools + tmux PTY included)
 **AntiGem source of evidence:** `AntiGem-v2.0.9-beta.3-chroot-mapping.zip`
+**Deep-dive:** [`antigem-2.0.9-architecture-map.md`](antigem-2.0.9-architecture-map.md) —
+feature-by-feature map of how AntiGem is wired.
 
 ## 0. What the zip actually contains (important limit)
 
@@ -14,8 +16,10 @@ v2.0.9-beta.3 (`compiler_version: 9.5.29`, `min_api: 24`,
 It maps original Kotlin/Java names → obfuscated names. It contains **no
 source code, no binary, and no engine implementation**. Therefore:
 
-- ✅ This report can inventory **what exists** in AntiGem 2.0.9 (1,591 unique
-  `ai.antigem.*` classes were extracted from the mapping).
+- ✅ This report can inventory **what exists** in AntiGem 2.0.9: **7,530
+  `ai.antigem.*` classes** including nested/lambda classes (1,591 top-level,
+  1,333 with a `.kt` source file), **22,927 own methods** and **36,239
+  fields**, across 82 packages.
 - ❌ The chroot engine (or any feature) **cannot be ported from mapping.txt
   alone**. Porting requires the AntiGem 2.0.9 source tree, or its APK/AAB/dex
   (which this mapping could then help de-obfuscate).

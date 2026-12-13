@@ -1,0 +1,428 @@
+## ai.antigem.data.agent.AgentChatBackend  (AgentChatBackend.kt)
+   M: checkpointKey, loadOlder, requestToolDetail, trimToNewest
+## ai.antigem.data.agent.AgentPreferences  (AgentPreferences.kt)
+   M: <init>, access$read
+## ai.antigem.data.agent.ChatCompletionMonitor  (ChatCompletionMonitor.kt)
+   M: <init>, buzz, onFinished, setVibrate, start
+## ai.antigem.data.agent.HiddenChats  (HiddenChats.kt)
+   M: isQuiet
+## ai.antigem.data.agent.agy.AgyChatBackend  (AgyChatBackend.kt)
+   M: <init>, applyToEngine, approveAndExecuteTerminalTool, checkAgyAuthStatus, checkAgyAuthStatus$default, clearOptimisticSend, cloudFileMedia, detach, executeStream, executeStream$default, executeStream$failQueued, formatStructuredErrorMessage, formatStructuredErrorMessage$default, getLoopRunning, hasOlderHistory, isAlreadyOnHub, isNetworkConnected, keepRestoredAttachments, loadFullStep, loadOlder, markLastAssistantMessageDisconnected, planModelNumber
+## ai.antigem.data.agent.agy.AgyCloud  (AgyCloud.kt)
+   M: <init>, accountChooserUrl, connectUrl-gIAlu-s, createProject-0E7RQCE, deleteProject-gIAlu-s, disconnectPlugin-gIAlu-s, fetchPort-bMdYcbs, friendlyError, githubRepos-IoAF18A, init, isWarmingUp, noteCloudState, plugins-IoAF18A, read, refreshProjects-IoAF18A, rename-0E7RQCE, repos, select, setEnabled, setRepos-0E7RQCE, updateProject-BWLJW6A, updateProject-BWLJW6A$default
+## ai.antigem.data.agent.agy.AgyMcpManager  (AgyMcpManager.kt)
+   M: <init>, loadMcpServers
+## ai.antigem.data.agent.agy.AgyPluginsManager  (AgyPluginsManager.kt)
+   M: <init>, loadAllSkills
+## ai.antigem.data.agent.agy.AgySecuritySettingsManager  (AgySecuritySettingsManager.kt)
+   M: <init>, loadSecurityAndProjectSettings
+## ai.antigem.data.agent.agy.AgyWebAccess  (AgyWebAccess.kt)
+   M: <init>, base, execute, link-gIAlu-s, refresh-IoAF18A, setEnabled-gIAlu-s
+## ai.antigem.data.agent.agy.AgyWebLink  (AgyWebAccess.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.agy.CloudPreviewServer  (CloudPreviewServer.kt)
+   M: getServer, getToken, localLocation, readLine, reason, start, urlFor, write
+## ai.antigem.data.agent.claude.BridgeConfigFrame  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.BridgeFrame  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.BridgeSessionState  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.BridgeSimpleResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.BridgeStartup  (ClaudeBridgeClient.kt)
+   M: isStartingUp
+## ai.antigem.data.agent.claude.ClaudeAccountInfo  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeAccountManager  (ClaudeAccountManager.kt)
+   M: <init>, cancelLogin, refreshStatus, refreshUsage, startLogin
+## ai.antigem.data.agent.claude.ClaudeApiMessage  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeAppliedSettings  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeArchiveRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeAssistantEvent  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeAttachmentSave  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeAuthStatus  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeAutoMemoryFile  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeAutoMemoryResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeBlockSource  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeBridgeClient  (ClaudeBridgeClient.kt)
+   M: <init>, access$getBridge$p, access$getJsonType$p, access$url, addMcpServer-gIAlu-s, archive-0E7RQCE, autoMemory-gIAlu-s, autoMemoryQuery, cancelLogin-gIAlu-s, cliJob-IoAF18A, delete-gIAlu-s, deleteAutoMemory-0E7RQCE, deleteProvider-gIAlu-s, expandSubagentRuns, fetchFormModels-0E7RQCE, fork-BWLJW6A, getSlowClient, history-yxL6bBk, history-yxL6bBk$default, importSettingsProvider-IoAF18A, info-0E7RQCE, listSessions-IoAF18A
+## ai.antigem.data.agent.claude.ClaudeBridgeOutdatedException  (ClaudeBridgeClient.kt)
+   M: <init>
+## ai.antigem.data.agent.claude.ClaudeCacheCreation  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeChatBackend  (ClaudeChatBackend.kt)
+   M: <init>, appCommand, applyChatDefaults, applyControl, applyControl$default, applyInfo, approvePlan, buildBlocks, checkpointKey, clearStartupNotice, connect, defaultWorkspaceUri, dequeue, detach, detachLocked, dropQueued, editMessage, effortName, emitNow, endCompactingNotice, ensureConnected, failReplies
+## ai.antigem.data.agent.claude.ClaudeCliJob  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeCliJobResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeCliStatus  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeCommandInfo  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeCommandOutput  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeConfigManager  (ClaudeConfigManager.kt)
+   M: <init>, addMcp, loadMcp, loadMcpNow, loadSettings, pluginAction, pluginActionDone, rules, saveSettings, saveSettings$default, setMcpOp, setSandboxEnabled, setValue, uninstallInfo-IoAF18A, updatePermissions
+## ai.antigem.data.agent.claude.ClaudeContentBlock  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeContextCategory  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeContextUsage  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeControlCancelEvent  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeControlRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeControlRequestBody  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeControlRequestEvent  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeControlResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeControlResponseBody  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeControlResponseEvent  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeControlResponseInner  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeExportResult  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeFetchModelsRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeFetchModelsResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeFetchOutcome  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeFetchRaw  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeForkRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeGetSettingsResult  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeHistoryResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeIncomingControlRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeIncomingUserMessage  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeInfoResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeInitializeInfo  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeLimitEntry  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeLimitScope  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeLimitScopeModel  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeLimitWindow  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeLoginCodeRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeLoginResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeLoginStartRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeLoginState  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeMarketplace  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeMcpAddRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeMcpResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeMcpServer  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeMcpTool  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeMemoryPut  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeMemoryResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeModelInfo  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeModelLimits  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeModelScopedLimit  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeModelsMapping  (ClaudeProtocol.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeOutgoingMessage  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudePermissionResult  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudePluginAction  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudePluginEntry  (ClaudeProtocol.kt)
+   M: <init>, equals, getKey, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudePluginLists  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudePluginsResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudePreferences  (ClaudePreferences.kt)
+   M: <init>, setNewChatAgent
+## ai.antigem.data.agent.claude.ClaudeProtocolKt  (ClaudeProtocol.kt)
+   M: limitsOf
+## ai.antigem.data.agent.claude.ClaudeProvider  (ClaudeProtocol.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeProviderModel  (ClaudeProtocol.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeProviderResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeProviderTestResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeProviderTestResult  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeProvidersResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeRateLimits  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeRawKey  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeRawList  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeRestartProviderResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeResultEvent  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeRewindRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeRewindResult  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSandboxInfo  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSavedAttachment  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSessionCost  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSessionListResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSessionSummary  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSettingsPut  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSettingsResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeStatus  (ClaudeStatus.kt)
+   M: $values, <init>, getDotColor-0d7_KjU, getLabel, isBlocking, valueOf, values
+## ai.antigem.data.agent.claude.ClaudeStreamDelta  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeStreamEvent  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeStreamPayload  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSubagentHistoryResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSubagentRun  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeSystemEvent  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeTitleRequest  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeToolResultResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeTranscript  (ClaudeTranscript.kt)
+   M: <init>, access$commandDisplay, access$errorTitle, access$getAGENT_ID_LINE$cp, access$getAGENT_MESSAGE$cp, access$getBLANK_LINES$cp, access$getContextTagRe$cp, access$getHANDBACK_NOTE$cp, access$getHARNESS_NOTE$cp, access$getIMAGE_FILE$cp, access$getLINKS_LINE$cp, access$getNOTIFICATION_HIDDEN$cp, access$getSHOWN_INPUT_TOOLS$cp, access$getSOURCES_REMINDER$cp, access$parseTime, access$plusUsage, access$providerErrorTitle, access$resultImages, access$slimInput, access$stripContextTags, access$toAttachment, access$toTokenUsage
+## ai.antigem.data.agent.claude.ClaudeUnifiedWindow  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeUsage  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeUsageInfo  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeUsageResponse  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeUserEvent  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeUserMessage  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.claude.ClaudeVoiceTranscriber  (ClaudeVoiceTranscriber.kt)
+   M: <init>, cancelTranscriptionSession, getLatestAmplitude, getScope, pauseTranscriptionSession, report, resumeTranscriptionSession, startTranscriptionSession, stopAudio, stopTranscriptionSession
+## ai.antigem.data.agent.claude.CrewSpawnFrame  (ClaudeProtocol.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CliJobResponse  (CodexBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexAccount  (CodexChatBackend.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexBridgeClient  (CodexBridgeClient.kt)
+   M: <init>, cliJob-IoAF18A, deleteProvider-gIAlu-s, execute, fetchProviderModels-gIAlu-s, importConfigProvider-0E7RQCE, post, providers-gIAlu-s, reply-0E7RQCE, restart-IoAF18A, rpc-BWLJW6A, rpc-BWLJW6A$default, rpcSized-yxL6bBk, rpcSized-yxL6bBk$default, saveProvider-gIAlu-s, startCliJob-0E7RQCE, status-IoAF18A, switchThread-0E7RQCE, testProvider-0E7RQCE, turnsMeta-gIAlu-s, uninstallInfo-IoAF18A, upload-BWLJW6A
+## ai.antigem.data.agent.codex.CodexChatBackend  (CodexChatBackend.kt)
+   M: <init>, addLocalMcp-BWLJW6A, addRemoteMcp-BWLJW6A, answer, appCommand, applyModel, applyTitle, approve, attachmentInput, compact, conversationOf, createChatNow, createThread, createdSnapshot, customDefaultEffort, defaultWorkspaceUri, deny, detach, effortsOf, emitNow, emitSoon, fail
+## ai.antigem.data.agent.codex.CodexCliJob  (CodexBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexConfigProvider  (CodexProviders.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexFetchModelsResponse  (CodexProviders.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexLimitWindow  (CodexChatBackend.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexLogin  (CodexChatBackend.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexPending  (CodexChatBackend.kt)
+   M: <init>, equals, hashCode, isQuestion, toString
+## ai.antigem.data.agent.codex.CodexPreferences  (CodexPreferences.kt)
+   M: <init>
+## ai.antigem.data.agent.codex.CodexProvider  (CodexProviders.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexProviderModel  (CodexProviders.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexProviderResponse  (CodexProviders.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexProviderSwitch  (CodexProviders.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexProviderTestResponse  (CodexProviders.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexProviderTestResult  (CodexProviders.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexProvidersResponse  (CodexProviders.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexRateLimits  (CodexChatBackend.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexState  (CodexChatBackend.kt)
+   M: $values, <init>, getLabel, isBlocking, valueOf, values
+## ai.antigem.data.agent.codex.CodexStatus  (CodexBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexSwitchResponse  (CodexProviders.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexTranscript  (CodexTranscript.kt)
+   M: <init>, access$planKey, apply, apply$d, applyHistory, applyMeta, applyTurnFields, assistantMessage, attachmentsSuffix, errorTitle, fillFromJson, fingerprint, fingerprint$mixInt, fingerprint$mixLong, fingerprint$mixRef, fingerprint$mixStr, finishStreaming, getActiveTurnId, getAttachmentNames, getCompletedAt, getCreated, getDetailPending
+## ai.antigem.data.agent.codex.CodexTurnMeta  (CodexBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.codex.CodexUnavailableException  (CodexBridgeClient.kt)
+   M: <init>
+## ai.antigem.data.agent.codex.SimpleResponse  (CodexBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.ApprovalsResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.CliJobResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.ConfigResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshApprovals  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshBridgeClient  (DshBridgeClient.kt)
+   M: <init>, answer, approvals-IoAF18A, approvalsOf, archiveSession-0E7RQCE, base, cancel-gIAlu-s, cancelPluginInstall-gIAlu-s, checked, cliJob-IoAF18A, config-IoAF18A, deleteSession-gIAlu-s, enc, event-0E7RQCE, execute, fetchModels-0E7RQCE, get, inspectPlugin-gIAlu-s, installPlugin-BWLJW6A, models-gIAlu-s, pluginVersions-gIAlu-s, plugins-IoAF18A
+## ai.antigem.data.agent.dsh.DshBuiltinProvider  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshChatBackend  (DshChatBackend.kt)
+   M: <init>, answer, applyChatModel, applyTitle, applyTitle$default, approve, attachmentBlock, catchUp, commandOf, conversationOf, createChatNow, defaultModelId, defaultWorkspaceUri, deny, detach, drainQueue, effortsOf, emitNow, emitSoon, ensureCreated, ensureStarted, fail
+## ai.antigem.data.agent.dsh.DshCliJob  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshConfig  (DshBridgeClient.kt)
+   M: <init>, equals, hasKey, hashCode, toString
+## ai.antigem.data.agent.dsh.DshConfigSaved  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshContextUse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshCustomModel  (DshBridgeClient.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshCustomProvider  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshFetchModelsResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshFetchedModel  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshMcpServer  (DshBridgeClient.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshModel  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshPending  (DshChatBackend.kt)
+   M: <init>, equals, getCallId, getPlanReview, getToolName, hashCode, isQuestion, toString
+## ai.antigem.data.agent.dsh.DshPluginsAnswer  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshPreferences  (DshPreferences.kt)
+   M: <init>
+## ai.antigem.data.agent.dsh.DshProviderTestResult  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshRpcException  (DshBridgeClient.kt)
+   M: <init>
+## ai.antigem.data.agent.dsh.DshSession  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshSettings  (DshSettings.kt)
+   M: <init>, customKeyEnv, load, refresh, save, saveCustomProviders, saveMcp, saveNow-gIAlu-s, setDefaultModel, setKey, setWeb
+## ai.antigem.data.agent.dsh.DshState  (DshChatBackend.kt)
+   M: $values, <init>, getLabel, isBlocking, valueOf, values
+## ai.antigem.data.agent.dsh.DshStatus  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshTokenTotals  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshTranscript  (DshTranscript.kt)
+   M: <init>, answeredQuestion, answeredQuestion$quote, argText, args, attachmentsSuffix, callIdsOf, cleanDiff, clearLive, confirm, editDiff, errorTitle, getAborted, getAttachmentNames, getClientId, getContent, getCreated, getEnded, getErrorName, getErrorReason, getEvents, getFingerprint
+## ai.antigem.data.agent.dsh.DshTranscriptPage  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.DshUnavailableException  (DshBridgeClient.kt)
+   M: <init>
+## ai.antigem.data.agent.dsh.DshWebLink  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.ModelsResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.ProviderTestResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.SessionsResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.SimpleResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.dsh.TranscriptResponse  (DshBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.local.LocalAgentPreferences  (LocalAgentPreferences.kt)
+   M: <init>, read, update
+## ai.antigem.data.agent.local.LocalChat  (LocalChatStore.kt)
+   M: <init>, copy, copy$default, equals, getSummaryIndex, hashCode, toString, visible
+## ai.antigem.data.agent.local.LocalChatBackend  (LocalChatBackend.kt)
+   M: <init>, answer, compactNow, compactNow$request, detach, editMessage, emit, engineMessages, estimate, fail, fail$default, generate, getMessage, imageBytes, loadMessages, now, refreshModels, refreshStatusNow, reloadList, runTurn, save, selectConversation
+## ai.antigem.data.agent.local.LocalChatSettings  (LocalAgentPreferences.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.local.LocalMessage  (LocalChatStore.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.local.LocalState  (LocalChatBackend.kt)
+   M: $values, <init>, valueOf, values
+## ai.antigem.data.agent.opencode.CliJobResponse  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.CustomProviderResponse  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.CustomProvidersResponse  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.FetchModelsRequest  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.FetchModelsResponse  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.OpenCodeAgent  (OpenCodeChatBackend.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.OpenCodeAuth  (OpenCodeAuth.kt)
+   M: attempt, credentials, getConditions, getDefault, getHidden, getKey, methodTitle, queryParam, visibleFields
+## ai.antigem.data.agent.opencode.OpenCodeBridgeClient  (OpenCodeBridgeClient.kt)
+   M: <init>, activateCredential-gIAlu-s, addLocalMcp-BWLJW6A, addRemoteMcp-BWLJW6A, api-BWLJW6A, api-BWLJW6A$default, cancelOAuth-0E7RQCE, cliJob-IoAF18A, completeOAuth-BWLJW6A, connectExternal-BWLJW6A, connectKey-yxL6bBk, credentials-IoAF18A, crew-gIAlu-s, customProviders-IoAF18A, deleteCustomProvider-gIAlu-s, execute, fetchModels-yxL6bBk, forwardOAuthCallback-gIAlu-s, get-gIAlu-s, getSized-gIAlu-s, integrations-IoAF18A, mcpList-IoAF18A
+## ai.antigem.data.agent.opencode.OpenCodeChatBackend  (OpenCodeChatBackend.kt)
+   M: <init>, applyTitle, checkpointKey, conversationOf, createdSnapshot, defaultWorkspaceUri, detach, emitNow, fail, hasOlderHistory, interrupt-gIAlu-s, isModelVisible, loadMessages, loadOlder, modelRefJson, permissionOf, providerOf, publishConversations, publishConversations$default, publishModels, refreshModels, refreshSessions
+## ai.antigem.data.agent.opencode.OpenCodeCliJob  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.OpenCodeCustomModel  (OpenCodeBridgeClient.kt)
+   M: <init>, copy, copy$default, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.OpenCodeCustomProvider  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.OpenCodePreferences  (OpenCodePreferences.kt)
+   M: <init>, setHiddenModels
+## ai.antigem.data.agent.opencode.OpenCodeProviderInfo  (OpenCodeChatBackend.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.OpenCodeState  (OpenCodeChatBackend.kt)
+   M: $values, <init>, getLabel, isBlocking, valueOf, values
+## ai.antigem.data.agent.opencode.OpenCodeStatus  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
+## ai.antigem.data.agent.opencode.OpenCodeTranscript  (OpenCodeTranscript.kt)
+   M: <init>, access$formatWait, access$getBACKGROUND_SUBAGENT$cp, access$getREAD_FOOTER$cp, access$getSKILL_TAG$cp, addError, answersOf, applyStored, applyTokens, assistant, assistantMessage, describeTool, describeTool$file, endTurn, errorTitle, findTool, fingerprint, fingerprint$mixBool, fingerprint$mixInt, fingerprint$mixLong, fingerprint$mixRef, fingerprint$mixStr
+## ai.antigem.data.agent.opencode.OpenCodeTranscriptKt  (OpenCodeTranscript.kt)
+   M: a, bool, dbl, long, o, obj, str
+## ai.antigem.data.agent.opencode.OpenCodeUnavailableException  (OpenCodeBridgeClient.kt)
+   M: <init>
+## ai.antigem.data.agent.opencode.SimpleResponse  (OpenCodeBridgeClient.kt)
+   M: <init>, equals, hashCode, toString
