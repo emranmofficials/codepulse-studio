@@ -7,6 +7,7 @@ import 'package:codepulse_studio/services/app_update_service.dart';
 import 'package:codepulse_studio/services/bridge_client.dart';
 import 'package:codepulse_studio/services/browser_helper.dart';
 import 'package:codepulse_studio/services/cli_agents_service.dart';
+import 'package:codepulse_studio/services/git_service.dart';
 import 'package:codepulse_studio/services/github_service.dart';
 import 'package:codepulse_studio/services/linux_env_service.dart';
 import 'package:codepulse_studio/services/llm_client.dart';
@@ -776,5 +777,176 @@ description: Validate HTTP inputs and enforce rate limits
         expect(results.single.isError, isFalse);
       },
     );
+  });
+
+  group('GitService', () {
+    GitService recordingGit(List<String> seen) => GitService(
+      runner: (command, {required workingDirectory}) async {
+        seen.add(command);
+        return const GitCommandResult(output: 'ok', exitCode: 0);
+      },
+    );
+
+    test('shellQuote single-quotes values and escapes embedded quotes', () {
+      expect(GitService.shellQuote('app.js'), "'app.js'");
+      expect(GitService.shellQuote("it's"), "'it'\\''s'");
+      expect(GitService.shellQuote('a b; rm -rf /'), "'a b; rm -rf /'");
+    });
+
+    test('isSafeRelativePath rejects escapes, absolutes, and options', () {
+      expect(GitService.isSafeRelativePath('lib/main.dart'), isTrue);
+      expect(GitService.isSafeRelativePath('../secret'), isFalse);
+      expect(GitService.isSafeRelativePath('a/../../b'), isFalse);
+      expect(GitService.isSafeRelativePath('/etc/passwd'), isFalse);
+      expect(GitService.isSafeRelativePath('-rf'), isFalse);
+      expect(GitService.isSafeRelativePath(''), isFalse);
+    });
+
+    test('status, diff, and init build the expected commands', () async {
+      final seen = <String>[];
+      final git = recordingGit(seen);
+
+      await git.status('/ws/p');
+      await git.status('/ws/p', path: 'index.html');
+      await git.diff('/ws/p', staged: true);
+      await git.init('/ws/p');
+
+      expect(seen, [
+        'git status --short --branch',
+        "git status --short --branch -- 'index.html'",
+        'git diff --no-color --cached',
+        'git init',
+      ]);
+    });
+
+    test('status rejects an unsafe path without running git', () async {
+      var calls = 0;
+      final git = GitService(
+        runner: (command, {required workingDirectory}) async {
+          calls++;
+          return const GitCommandResult(output: 'ok', exitCode: 0);
+        },
+      );
+      final res = await git.status('/ws/p', path: '../outside');
+      expect(res.exitCode, 2);
+      expect(calls, 0);
+    });
+
+    test('commit stages all changes then commits the quoted message', () async {
+      final seen = <String>[];
+      final git = recordingGit(seen);
+
+      final res = await git.commit('/ws/p', message: "fix: it's broken");
+
+      expect(res.exitCode, 0);
+      expect(seen, [
+        'git add -A',
+        "git -c commit.gpgsign=false commit -m 'fix: it'\\''s broken'",
+      ]);
+    });
+
+    test('commit with paths stages and commits only those paths', () async {
+      final seen = <String>[];
+      final git = recordingGit(seen);
+
+      await git.commit('/ws/p', message: 'msg', paths: ['a.js', 'b.js']);
+
+      expect(seen, [
+        "git add -- 'a.js' 'b.js'",
+        "git -c commit.gpgsign=false commit -m 'msg' -- 'a.js' 'b.js'",
+      ]);
+    });
+
+    test('commit rejects empty messages and unsafe paths', () async {
+      var calls = 0;
+      final git = GitService(
+        runner: (command, {required workingDirectory}) async {
+          calls++;
+          return const GitCommandResult(output: 'ok', exitCode: 0);
+        },
+      );
+
+      expect((await git.commit('/ws/p', message: '  ')).exitCode, 2);
+      expect(
+        (await git.commit('/ws/p', message: 'x', paths: ['--amend'])).exitCode,
+        2,
+      );
+      expect(calls, 0);
+    });
+
+    test('commit stops before committing when staging fails', () async {
+      final seen = <String>[];
+      final git = GitService(
+        runner: (command, {required workingDirectory}) async {
+          seen.add(command);
+          return const GitCommandResult(output: 'add failed', exitCode: 1);
+        },
+      );
+
+      final res = await git.commit('/ws/p', message: 'msg');
+
+      expect(res.isError, isTrue);
+      expect(seen.length, 1);
+    });
+
+    test('maps not-a-repo and missing-git failures to guidance', () async {
+      final notRepo = GitService(
+        runner: (command, {required workingDirectory}) async =>
+            const GitCommandResult(
+              output: 'fatal: not a git repository (or any of the parent '
+                  'directories): .git',
+              exitCode: 128,
+            ),
+      );
+      final statusRes = await notRepo.status('/ws/p');
+      expect(statusRes.output, contains('git_init'));
+
+      final missing = GitService(
+        runner: (command, {required workingDirectory}) async =>
+            const GitCommandResult(output: 'sh: git: not found', exitCode: 127),
+      );
+      final missingRes = await missing.status('/ws/p');
+      expect(missingRes.output, contains('not available'));
+    });
+
+    test('diff truncates oversized output', () async {
+      final big = 'x' * (GitService.maxDiffChars + 500);
+      final git = GitService(
+        runner: (command, {required workingDirectory}) async =>
+            GitCommandResult(output: big, exitCode: 0),
+      );
+      final res = await git.diff('/ws/p');
+      expect(res.output.length, lessThan(big.length));
+      expect(res.output, contains('truncated'));
+    });
+  });
+
+  group('AgentRuntime git tool schemas', () {
+    List<String> toolNames(ExecutionMode mode) => AgentRuntime
+        .builtInToolSchemas(mode: mode)
+        .map((s) => (s['function'] as Map)['name'] as String)
+        .toList();
+
+    test('Plan mode exposes read-only git tools only', () {
+      final names = toolNames(ExecutionMode.plan);
+      expect(names, containsAll(['git_status', 'git_diff']));
+      expect(names, isNot(contains('git_commit')));
+      expect(names, isNot(contains('git_init')));
+      expect(names, isNot(contains('write_file')));
+    });
+
+    test('Build and Supervised modes expose all git tools', () {
+      for (final mode in [ExecutionMode.build, ExecutionMode.supervised]) {
+        final names = toolNames(mode);
+        expect(names, containsAll(['git_status', 'git_diff', 'git_init', 'git_commit']));
+      }
+    });
+
+    test('classifies commit requests as coding intent', () {
+      expect(IntentClassifier.classify('commit my changes'),
+          PromptIntent.coding);
+      expect(IntentClassifier.classify('git status please'),
+          PromptIntent.coding);
+    });
   });
 }

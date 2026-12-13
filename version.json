@@ -1,16 +1,17 @@
 {
-  "version_code": 17,
-  "version_name": "2.6.0",
+  "version_code": 18,
+  "version_name": "2.7.0",
   "min_supported_version_code": 1,
   "changelog": [
+    "Agent Git Tools: git_status and git_diff (read-only in all modes) plus git_init and git_commit (blocked in Plan mode, confirmed in Supervised mode), executed through the bundled Linux environment with sandbox path validation and shell quoting",
     "Decluttered Workspace Navigation: Clean 4-item Sidebar Drawer giving Chat History full breathing room, plus an intelligent Active Engine & Account footer",
     "Unified Developer Tools Hub: Live Preview, Terminal, Browser, GitHub, Skills, Memory, Mini-Apps, and Network Inspector organized into a single quick-access sheet",
     "Minimal Chat Top Bar & Categorized Settings: Grouped Settings cleanly into Appearance, Agents & Runtime Environment, and Developer Tools & Workspace Data"
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 17,
-    "version_name": "2.6.0",
+    "version_code": 18,
+    "version_name": "2.7.0",
     "changelog": []
   }
 }

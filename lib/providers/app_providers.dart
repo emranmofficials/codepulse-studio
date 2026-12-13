@@ -19,6 +19,7 @@ import '../services/app_update_service.dart';
 import '../services/bridge_client.dart';
 import '../services/cli_agents_service.dart';
 import '../services/context_builder.dart';
+import '../services/git_service.dart';
 import '../services/github_service.dart';
 import '../services/linux_env_service.dart';
 import '../services/llm_client.dart';
@@ -90,6 +91,7 @@ final skillsManagerProvider = Provider<SkillsManager>(
 final appUpdateServiceProvider = Provider<AppUpdateService>(
   (ref) => AppUpdateService(),
 );
+final gitServiceProvider = Provider<GitService>((ref) => GitService());
 final agentRuntimeProvider = Provider<AgentRuntime>(
   (ref) => AgentRuntime(
     fs: ref.watch(sandboxedFsProvider),
@@ -100,6 +102,7 @@ final agentRuntimeProvider = Provider<AgentRuntime>(
     mcp: ref.watch(mcpClientProvider),
     memory: ref.watch(memoryServiceProvider),
     skills: ref.watch(skillsManagerProvider),
+    git: ref.watch(gitServiceProvider),
   ),
 );
 

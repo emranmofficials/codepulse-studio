@@ -8,6 +8,7 @@ import '../models/agent_models.dart';
 import '../models/feature_models.dart';
 import '../models/provider_models.dart';
 import 'context_builder.dart';
+import 'git_service.dart';
 import 'llm_client.dart';
 import 'mcp_client.dart';
 import 'memory_service.dart';
@@ -36,7 +37,7 @@ class IntentClassifier {
   ];
 
   static final _codingKeywords = RegExp(
-    r'\b(create|build|make|write|edit|fix|update|refactor|add|delete|remove|implement|debug|check|validate|test|style|css|html|js|javascript|dart|python|json|file|project|page|button|form|api|screen|component|app)\b',
+    r'\b(create|build|make|write|edit|fix|update|refactor|add|delete|remove|implement|debug|check|validate|test|style|css|html|js|javascript|dart|python|json|file|project|page|button|form|api|screen|component|app|commit|git)\b',
     caseSensitive: false,
   );
 
@@ -91,7 +92,7 @@ class AgentRunResult {
   final String? errorDetail;
 }
 
-/// Autonomous multi-turn coding agent runtime with 9 built-in tools,
+/// Autonomous multi-turn coding agent runtime with 14 built-in tools,
 /// MCP tool federation, supervised confirmation, 60% compaction, and stall recovery.
 class AgentRuntime {
   AgentRuntime({
@@ -103,6 +104,7 @@ class AgentRuntime {
     required McpClient mcp,
     MemoryService? memory,
     SkillsManager? skills,
+    GitService? git,
   }) : _fs = fs,
        _db = db,
        _shell = shell,
@@ -110,7 +112,8 @@ class AgentRuntime {
        _llm = llm,
        _mcp = mcp,
        _memory = memory,
-       _skills = skills;
+       _skills = skills,
+       _git = git ?? GitService();
 
   final SandboxedFileSystem _fs;
   final DatabaseService _db;
@@ -120,6 +123,7 @@ class AgentRuntime {
   final McpClient _mcp;
   final MemoryService? _memory;
   final SkillsManager? _skills;
+  final GitService _git;
 
   static const _uuid = Uuid();
 
@@ -162,6 +166,36 @@ class AgentRuntime {
             'pattern': {'type': 'string'},
           },
           'required': ['pattern'],
+        },
+      ),
+      _fnSchema(
+        'git_status',
+        'Show git status (current branch plus staged, unstaged, and untracked files) for the project repository. Read-only; optionally scoped to one relative file path.',
+        {
+          'type': 'object',
+          'properties': {
+            'path': {
+              'type': 'string',
+              'description': 'Optional relative file path',
+            },
+          },
+        },
+      ),
+      _fnSchema(
+        'git_diff',
+        'Show the working-tree diff, or the staged diff when staged is true. Read-only; optionally scoped to one relative file path.',
+        {
+          'type': 'object',
+          'properties': {
+            'path': {
+              'type': 'string',
+              'description': 'Optional relative file path',
+            },
+            'staged': {
+              'type': 'boolean',
+              'description': 'When true, diff staged changes (--cached)',
+            },
+          },
         },
       ),
       _fnSchema(
@@ -264,6 +298,35 @@ class AgentRuntime {
         'preview_check',
         'Run static HTML, CSS, JS, JSON, and link integrity checks across the project.',
         {'type': 'object', 'properties': {}},
+      ),
+      _fnSchema(
+        'git_init',
+        'Initialize a git repository in the project root if one does not exist yet. Safe to call when a repository already exists.',
+        {'type': 'object', 'properties': {}},
+      ),
+      _fnSchema(
+        'git_commit',
+        'Stage changes and create a git commit with the given message. Stages only the listed paths when paths is non-empty, otherwise all changes. Only call when the user asks to commit.',
+        {
+          'type': 'object',
+          'properties': {
+            'message': {
+              'type': 'string',
+              'description': 'Commit message',
+            },
+            'paths': {
+              'type': 'array',
+              'items': {'type': 'string'},
+              'description': 'Optional relative file paths to stage and commit',
+            },
+            'addAll': {
+              'type': 'boolean',
+              'description':
+                  'When true (default) and paths is empty, stage all changes with git add -A',
+            },
+          },
+          'required': ['message'],
+        },
       ),
     ];
   }
@@ -571,13 +634,15 @@ class AgentRuntime {
           if (mode == ExecutionMode.supervised &&
               (call.name == 'write_file' ||
                   call.name == 'edit_file' ||
-                  call.name == 'run_command')) {
+                  call.name == 'run_command' ||
+                  call.name == 'git_init' ||
+                  call.name == 'git_commit')) {
             final approved = await callbacks.onRequestApproval(
               PendingApprovalRequest(
                 id: call.id,
                 toolName: call.name,
                 summary:
-                    '${call.name} on ${args['path'] ?? args['command'] ?? 'workspace'}',
+                    '${call.name} on ${args['path'] ?? args['command'] ?? args['message'] ?? 'workspace'}',
                 argumentsJson: const JsonEncoder.withIndent('  ').convert(args),
               ),
             );
@@ -627,7 +692,8 @@ class AgentRuntime {
               id: _uuid.v4(),
               timestamp: DateTime.now(),
               category: mcpRouteMap.containsKey(call.name) ? 'MCP' : 'TOOL',
-              title: '${call.name} (${args['path'] ?? args['command'] ?? ''})',
+              title:
+                  '${call.name} (${args['path'] ?? args['command'] ?? args['message'] ?? ''})',
               detail: toolOut.output.length > 400
                   ? '${toolOut.output.substring(0, 400)}...'
                   : toolOut.output,
@@ -867,6 +933,78 @@ class AgentRuntime {
                 ? 'checks passed'
                 : 'checks found issues',
             isError: res.exitCode != 0,
+          );
+
+        case 'git_status':
+          final path = (args['path'] as String?)?.trim();
+          final res = await _git.status(
+            projectRoot,
+            path: path == null || path.isEmpty ? null : path,
+          );
+          return (
+            output: res.output,
+            shortNote: res.exitCode == 0 ? 'git status' : 'git status failed',
+            isError: res.isError,
+          );
+
+        case 'git_diff':
+          final path = (args['path'] as String?)?.trim();
+          final staged = args['staged'] == true;
+          final res = await _git.diff(
+            projectRoot,
+            path: path == null || path.isEmpty ? null : path,
+            staged: staged,
+          );
+          return (
+            output: res.output,
+            shortNote: staged ? 'git diff --cached' : 'git diff',
+            isError: res.isError,
+          );
+
+        case 'git_init':
+          if (mode == ExecutionMode.plan) {
+            return (
+              output: 'Blocked: git_init is disabled in Plan mode.',
+              shortNote: 'blocked in Plan mode',
+              isError: true,
+            );
+          }
+          final res = await _git.init(projectRoot);
+          return (
+            output: res.output,
+            shortNote: res.exitCode == 0
+                ? 'git repository ready'
+                : 'git_init failed',
+            isError: res.isError,
+          );
+
+        case 'git_commit':
+          if (mode == ExecutionMode.plan) {
+            return (
+              output: 'Blocked: git_commit is disabled in Plan mode.',
+              shortNote: 'blocked in Plan mode',
+              isError: true,
+            );
+          }
+          final message = (args['message'] as String?) ?? '';
+          final rawPaths = (args['paths'] as List<dynamic>?) ?? const [];
+          final paths = rawPaths
+              .whereType<String>()
+              .where((p) => p.trim().isNotEmpty)
+              .toList();
+          final addAll = args['addAll'] != false;
+          final res = await _git.commit(
+            projectRoot,
+            message: message,
+            paths: paths,
+            addAll: addAll,
+          );
+          return (
+            output: res.output,
+            shortNote: res.exitCode == 0
+                ? 'committed "${message.trim()}"'
+                : 'git_commit failed',
+            isError: res.isError,
           );
 
         case 'todo_write':

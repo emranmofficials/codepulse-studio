@@ -3,7 +3,7 @@
 **Autonomous Multi-Provider AI Coding IDE & Agent Runtime** built with **Flutter** & **Material 3** (`com.codepulse.studio`).
 
 ## Features
-- **Autonomous Coding Agent:** Multi-turn tool-calling engine (`read_file`, `write_file`, `edit_file`, `grep`, `glob`, `run_command`, `preview_check`, `todo_write`, `finish`) with **Build**, **Plan**, and **Supervised** modes.
+- **Autonomous Coding Agent:** Multi-turn tool-calling engine (`read_file`, `write_file`, `edit_file`, `grep`, `glob`, `run_command`, `preview_check`, `todo_write`, `finish`) plus built-in **Git tools** (`git_status`, `git_diff` read-only in every mode; `git_init`, `git_commit` gated in Plan and confirmed in Supervised) with **Build**, **Plan**, and **Supervised** modes.
 - **Long-Task Engine:** Automatic 60% context compaction, truncated tool JSON repair, mid-plan stall & token-limit recovery, and inline Retry Input.
 - **Live Task Details & Plan Tracker:** Real-time elapsed timer, streaming KB/line count, touched file chips, and step checklist.
 - **105+ AI Providers + Custom Builder + MCP:** Pre-configured catalog (NVIDIA NIM, Google AI Studio, OpenRouter, OpenAI, Anthropic, Groq, DeepSeek, Mistral, Ollama, LM Studio, Token Harbor, and 95+ more) + encrypted `Android Keystore` vault + Streamable HTTP / Legacy SSE MCP servers.

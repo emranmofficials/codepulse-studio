@@ -51,8 +51,8 @@ class ContextBuilder {
 
     final modeDirective = switch (mode) {
       ExecutionMode.build => 'MODE: BUILD. Autonomously inspect files, plan with todo_write for multi-step tasks, implement clean code with write_file/edit_file, verify with preview_check or run_command, and finish with a concise verified summary.',
-      ExecutionMode.plan => 'MODE: PLAN ONLY. Analyze the workspace and produce a clear architectural plan using todo_write and text. DO NOT call write_file, edit_file, or mutating commands.',
-      ExecutionMode.supervised => 'MODE: SUPERVISED. Propose edits and commands carefully; the user will confirm each write_file, edit_file, or run_command step before it executes.',
+      ExecutionMode.plan => 'MODE: PLAN ONLY. Analyze the workspace and produce a clear architectural plan using todo_write and text. DO NOT call write_file, edit_file, git_init, git_commit, or mutating commands. (git_status and git_diff are read-only.)',
+      ExecutionMode.supervised => 'MODE: SUPERVISED. Propose edits and commands carefully; the user will confirm each write_file, edit_file, run_command, git_init, or git_commit step before it executes.',
     };
 
     final systemPrompt =
@@ -77,6 +77,7 @@ Rules:
 - Prefer surgical edit_file for existing files when making targeted changes; use write_file for new files or full rewrites.
 - Use save_memory when the user states a persistent preference, architectural decision, or rule to remember across chats.
 - Always verify web projects with preview_check or run_command(validate) before calling finish.
+- Use git_status/git_diff to inspect repository changes. If the project is not a git repository yet, call git_init before other git tools. Review git_diff before git_commit, and only commit when the user asks you to.
 ''';
 
     var turns = conversationTurns
