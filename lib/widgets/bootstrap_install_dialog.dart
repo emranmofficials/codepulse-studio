@@ -17,14 +17,15 @@ Future<bool> showBootstrapInstallConfirmDialog(
   final remote = source != BootstrapSourceType.localZip;
   final peakBytes = switch (source) {
     BootstrapSourceType.fullGithub || BootstrapSourceType.fullHuggingFace =>
-      LinuxEnvService.minRecommendedFullBytes,
-    BootstrapSourceType.baseMinimum => LinuxEnvService.minRecommendedBaseBytes,
+      StartupGatePolicy.minRecommendedFullBytes,
+    BootstrapSourceType.baseMinimum =>
+      StartupGatePolicy.minRecommendedBaseBytes,
     BootstrapSourceType.directUrl || BootstrapSourceType.localZip => null,
   };
 
   final freeBytes = hardware.freeSpaceBytes;
   final freeKnown = freeBytes > 0;
-  final enough = LinuxEnvService.hasEnoughSpaceFor(
+  final enough = StartupGatePolicy.hasEnoughSpaceFor(
     freeSpaceBytes: freeBytes,
     source: source,
   );
